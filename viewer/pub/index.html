@@ -1,0 +1,407 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Reality View POC</title>
+<link rel="artifact-thumbnail" href="thumb.jpg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Một giao diện duy nhất, có chủ ý: màn hình xe trong sương sớm. Không theo chủ đề sáng/tối của trình xem. */
+:root{color-scheme:dark;--haze:#d9cfc2;--ink:#0c0e11;--fg:#f4f1ea;--muted:rgba(244,241,234,.62);--glass:rgba(12,14,17,.56);--hair:rgba(255,255,255,.16);--acc:#6fe3ff;--warm:#ffb65c;
+  --gl:max(16px, env(safe-area-inset-left, 0px));--gr:max(16px, env(safe-area-inset-right, 0px));--gt:calc(14px + env(safe-area-inset-top, 0px));--gb:calc(14px + env(safe-area-inset-bottom, 0px))}
+html,body{height:100%}
+body{margin:0;background:var(--haze);color:var(--fg);font:14px/1.4 Inter,-apple-system,"Segoe UI",system-ui,sans-serif;overflow:hidden;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+[hidden]{display:none!important}
+body.cmp > :not(canvas){display:none!important}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;filter:url(#sharp) contrast(1.09) saturate(1.14);touch-action:none;cursor:grab}
+#gl.drag{cursor:grabbing}
+.fx{position:fixed;inset:0;pointer-events:none}
+#vig{background:radial-gradient(ellipse at 50% 46%,rgba(0,0,0,0) 52%,rgba(20,14,8,.34) 100%),linear-gradient(180deg,rgba(255,214,170,.10),rgba(0,0,0,0) 34%)}
+#grain{opacity:.045;mix-blend-mode:overlay;background-size:160px 160px;animation:gr .6s steps(4) infinite}
+@keyframes gr{0%{background-position:0 0}25%{background-position:-40px 30px}50%{background-position:30px -50px}75%{background-position:-20px -20px}100%{background-position:0 0}}
+#fade{background:var(--haze);opacity:0;transition:opacity .7s}
+.bar{position:fixed;left:0;right:0;height:0;background:#07080a;transition:height .9s cubic-bezier(.6,0,.2,1);pointer-events:none}
+#bt{top:0}#bb{bottom:0}
+body.show .bar{height:clamp(0px,7vh,56px)}
+.g{position:fixed;background:var(--glass);border:1px solid var(--hair);border-radius:14px;backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
+#brand{left:var(--gl);top:var(--gt);background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;font:600 12px/1 "Space Grotesk",Inter,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.45)}
+#brand i{font-style:normal;color:var(--acc)}
+#pip{right:var(--gr);top:var(--gt);width:clamp(132px,22vw,264px);overflow:hidden;padding:0}
+#pip{transition:right .9s cubic-bezier(.6,0,.2,1),top .9s cubic-bezier(.6,0,.2,1),width .9s cubic-bezier(.6,0,.2,1)}
+#pip.big{width:min(74vw,960px);right:calc(50vw - min(37vw,480px));top:calc(50vh - min(20.8vw,270px))}
+#pip canvas{display:block;width:100%;height:auto}
+#pip span,#tagv{position:absolute;left:8px;bottom:6px;font:500 10px/1 Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#fff;text-shadow:0 1px 6px #000}
+#tagv{position:fixed;left:var(--gl);bottom:auto;top:calc(var(--gt) + 26px);color:var(--acc)}
+#capw{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--gb) + 92px);width:min(92vw,720px);text-align:center;pointer-events:none}
+#cap{font:500 clamp(17px,2.5vw,28px)/1.25 "Space Grotesk",Inter,sans-serif;text-wrap:balance;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.6);opacity:0;transition:opacity .6s;pointer-events:none}
+#cap.on{opacity:1}
+#dash{left:var(--gl);bottom:var(--gb);display:flex;align-items:center;gap:14px;padding:10px 16px}
+#spd{font:600 34px/1 "Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums;min-width:1.4em;text-align:right}
+#dash small{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+#st{font-weight:500}#nx{color:var(--acc);font-size:12px}
+#mini{right:var(--gr);bottom:var(--gb);width:clamp(104px,15vw,156px);aspect-ratio:1;border-radius:50%;overflow:hidden;padding:0}
+#mini canvas{width:100%;height:100%;display:block}
+#ctl{left:50%;transform:translateX(-50%);bottom:var(--gb);display:flex;gap:4px;padding:4px;align-items:center}
+#ctl button{font:500 13px/1 Inter,sans-serif;color:var(--fg);background:none;border:0;border-radius:10px;padding:10px 14px;cursor:pointer;white-space:nowrap}
+#ctl button[aria-pressed=true]{background:var(--fg);color:#14161a}
+#ctl button#bh[aria-pressed=true],#ctl button#bw[aria-pressed=true],#ctl button#bt2[aria-pressed=true]{background:rgba(255,255,255,.16);color:var(--fg)}
+#ctl button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#chap{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--gt) + 2px);display:flex;gap:6px;pointer-events:none;transition:opacity .5s}
+#chap i{display:block;width:clamp(22px,4.4vw,54px);height:2px;background:rgba(255,255,255,.26);border-radius:2px;overflow:hidden}
+#chap i b{display:block;height:100%;width:0;background:#fff;box-shadow:0 0 8px var(--acc)}
+#eye{margin-bottom:10px;font:600 11px/1 "Space Grotesk",Inter,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--acc);text-shadow:0 1px 10px rgba(0,0,0,.6);opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap}
+#eye.on{opacity:1}
+#stats{position:fixed;left:50%;transform:translateX(-50%) translateY(8px);top:calc(var(--gt) + clamp(64px,16vh,150px));display:flex;gap:clamp(8px,1.6vw,18px);opacity:0;transition:opacity .6s,transform .6s;pointer-events:none}
+#stats.on{opacity:1;transform:translateX(-50%)}
+#stats div{background:var(--glass);border:1px solid var(--hair);border-radius:14px;padding:10px 16px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);text-align:center;min-width:84px}
+#stats b{display:block;font:600 clamp(20px,3vw,34px)/1 "Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums;color:#fff}
+#stats span{display:block;margin-top:5px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+#title{position:fixed;inset:0;display:grid;place-items:center;text-align:center;color:#2f2a23;opacity:0;transition:opacity .6s;pointer-events:none;padding:0 var(--gr) 0 var(--gl)}
+#title.on{opacity:1}
+#dash,#mini{transition:opacity .6s}
+#title h1{margin:0;font:600 clamp(30px,6.4vw,84px)/.95 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;text-wrap:balance}
+#title p{margin:14px 0 0;font:500 clamp(11px,1.5vw,14px)/1.4 Inter,sans-serif;letter-spacing:.26em;text-transform:uppercase;color:#6a6156}
+#sun{position:fixed;width:120vmax;height:120vmax;margin:-60vmax 0 0 -60vmax;pointer-events:none;mix-blend-mode:screen;opacity:0;background:radial-gradient(circle,rgba(255,226,180,.50) 0,rgba(255,206,150,.20) 9%,rgba(255,190,130,.07) 24%,rgba(255,190,130,0) 46%)}
+#pip span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#ff4a36;margin-right:6px;vertical-align:1px;box-shadow:0 0 8px #ff4a36}
+#pip{box-shadow:0 12px 40px rgba(0,0,0,.35);transition-property:right,top,width,opacity}
+#bp svg{display:block}
+#fps{position:fixed;left:var(--gl);top:calc(var(--gt) + 44px);font-size:10px;letter-spacing:.1em;color:rgba(255,255,255,.6);text-shadow:0 1px 6px #000;font-variant-numeric:tabular-nums}
+#hint{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--gt) + 4px);font-size:12px;color:#fff;text-shadow:0 1px 8px #000;opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap}
+#hint.on{opacity:.9}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--haze);color:#3a342c;z-index:9;font:500 14px/1.4 "Space Grotesk",Inter,sans-serif;letter-spacing:.08em;transition:opacity .8s}
+#load b{display:block;width:180px;height:2px;background:rgba(0,0,0,.12);margin:14px auto 0;overflow:hidden}#load b i{display:block;height:100%;width:40%;background:#3a342c;animation:ld 1.2s ease-in-out infinite}
+@keyframes ld{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+@media (max-width:720px){#bw{display:none}#ctl{bottom:calc(var(--gb) + 70px);left:var(--gl);right:var(--gr);transform:none;justify-content:space-between;gap:2px}#ctl button{padding:9px 8px;font-size:12px}#mini{width:80px;right:auto;left:var(--gl);bottom:auto;top:calc(var(--gt) + 88px)}#tagv{max-width:54vw;line-height:1.35}#fps{display:none}#capw{bottom:calc(var(--gb) + 128px)}#chap{top:calc(var(--gt) + 72px);left:var(--gl);transform:none}#stats div{padding:8px 10px;min-width:70px}#spd{font-size:26px}#dash{padding:8px 12px;gap:10px}#ctl button{padding:9px 11px}}
+@media (prefers-reduced-motion:reduce){#grain{animation:none}}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="sharp" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -0.28 0 -0.28 2.12 -0.28 0 -0.28 0"/></filter></svg>
+<canvas id="gl"></canvas>
+<div id="sun"></div><div class="fx" id="vig"></div><div class="fx" id="grain"></div><div class="fx" id="fade"></div><div id="title"><div><h1 id="th">Reality View</h1><p id="tp">Hoàng Hoa Thám · Hà Nội · dựng lại từ một video</p></div></div>
+<div class="bar" id="bt"></div><div class="bar" id="bb"></div>
+<div class="g" id="brand">Reality View <i>POC</i></div>
+<div id="tagv">Camera ảo</div><div id="fps"></div>
+<div class="g" id="pip"><canvas id="pc" width="960" height="540"></canvas><span>Video gốc</span></div>
+<div id="chap"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div><div id="stats"></div><div id="capw"><div id="eye"></div><div id="cap"></div></div><div id="hint">Kéo ngang để xoay quanh xe · kéo dọc để lên cao · cuộn để lại gần</div>
+<div class="g" id="dash"><div><span id="spd">0</span><small>km/h</small></div><div><div id="st">Hoàng Hoa Thám</div><div id="nx"></div><small>Ba Đình, Hà Nội</small></div></div>
+<div class="g" id="ctl"><button data-m="show" aria-pressed="true">Trình diễn</button><button data-m="drive" aria-pressed="false">Tự lái</button><button id="bh" aria-pressed="false" title="Nhìn từ trên cao, kéo để xoay quanh xe">Trên cao</button><button id="bw" aria-pressed="true" title="Bật tắt lớp nhà dựng bù">Nhà dựng bù</button><button id="bt2" aria-pressed="true" title="Bật tắt giao thông mô phỏng">Giao thông</button><button id="bp" aria-label="Tạm dừng" title="Tạm dừng hoặc chạy tiếp (phím cách)"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path id="bpi" d="M3 2h3v10H3zM8 2h3v10H8z"/></svg></button></div>
+<div class="g" id="mini"><canvas id="mc" width="312" height="312"></canvas></div>
+<div id="load"><div><span id="lt">ĐANG NẠP CẢNH 3D</span><b><i></i></b></div></div>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/postprocessing/Pass.js":"./lib/Pass.js","@sparkjsdev/spark":"./lib/spark.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, SplatEditRgbaBlendMode } from '@sparkjsdev/spark';
+const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id), HAZE = new THREE.Color(0xd9cfc2);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
+{ // hạt phim: một ô nhiễu nhỏ lát kín màn hình
+  const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'), d = x.createImageData(160, 160); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); $('grain').style.backgroundImage = `url(${c.toDataURL()})`; }
+const A = await fetch('align.json').then(r => r.json()), F = A.frames, FPS = 3, LEN = (F.length - 1) / FPS, SCALE = 0.95;
+const canvas = $('gl'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, +(Q.get('pr') || 2)));   // dựng ở đủ mật độ điểm ảnh của màn hình (tới 2×) renderer.toneMapping = THREE.NoToneMapping;
+const scene = new THREE.Scene(); scene.background = HAZE; scene.fog = new THREE.Fog(HAZE, 44, 108);
+const camera = new THREE.PerspectiveCamera(56, 1, 0.1, 2000);
+const spark = new SparkRenderer({ renderer, minSortIntervalMs: 0, maxStdDev: +(Q.get('msd') || Math.sqrt(8)), minPixelRadius: +(Q.get('mpr') ?? 0), preBlurAmount: +(Q.get('pb') || 0), blurAmount: +(Q.get('ba') ?? 0.3) }); scene.add(spark);
+
+// ── Vòm trời sương sớm: chân trời trùng màu sương để mép cảnh tan vào nền ──
+const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: new THREE.Vector3(0.55, 0.22, -0.8).normalize() } },
+  vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `varying vec3 d; uniform vec3 sun; void main(){ float h = clamp(d.y, 0.0, 1.0); vec3 hz = vec3(0.851, 0.812, 0.761), mid = vec3(0.80, 0.83, 0.87), top = vec3(0.47, 0.62, 0.80);
+    vec3 c = mix(hz, mid, smoothstep(0.0, 0.16, h)); c = mix(c, top, smoothstep(0.12, 0.75, h)); float s = max(dot(normalize(d), sun), 0.0); c += vec3(1.0, 0.78, 0.52) * (pow(s, 6.0) * 0.28 + pow(s, 90.0) * 0.6);
+    gl_FragColor = vec4(c, 1.0); }` }));
+scene.add(sky);
+const gndU = { car: { value: new THREE.Vector3() }, R: { value: 46 }, haze: { value: HAZE } };
+const gnd = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.ShaderMaterial({ uniforms: gndU, vertexShader: 'varying vec3 w; void main(){ w = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }',
+  fragmentShader: 'varying vec3 w; uniform vec3 car, haze; uniform float R; void main(){ float d = distance(w.xz, car.xz); gl_FragColor = vec4(mix(vec3(0.24, 0.24, 0.235), haze, smoothstep(R - 16.0, R + 10.0, d)), 1.0);\n#include <colorspace_fragment>\n}' })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -0.14; scene.add(gnd);
+
+// ── Cảnh dựng lại từ video (3D Gaussian Splatting). Tệp là .spz, mang đuôi .wasm vì máy chủ chỉ phục vụ một số loại tệp nhị phân ──
+const splat = new SplatMesh({ fileBytes: new Uint8Array(await (await fetch(Q.get('ply') || 'scene.wasm')).arrayBuffer()), fileType: 'spz', ...(Q.get('enc') === '0' ? {} : { splatEncoding: { rgbMin: -0.25, rgbMax: 1.75 } }) });   /* màu splat của Brush vượt ngoài [0, 1] (17 % số splat sáng hơn 1): giữ dải rộng để vùng sáng không bị tối đi */ splat.matrixAutoUpdate = false;
+splat.opacity = +(Q.get('op') || 1.4);   /* hệ số hiệu chỉnh đo được: ảnh dựng trên trình duyệt tối hơn ảnh của bộ huấn luyện, bù 1,4 lần độ đục thì gần nhất */
+ splat.matrix.set(...A.M.flat()); splat.matrixWorldNeedsUpdate = true; scene.add(splat); await splat.initialized;
+// "đảo thực tại": cảnh chỉ hiện trong một quả cầu quanh xe rồi tan dần vào sương. Vừa là phong cách, vừa giấu phần xa mà một video không đủ dữ liệu
+const edit = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY, softEdge: 26, sdfSmooth: 0, invert: true });
+const bubble = new SplatEditSdf({ type: SplatEditSdfType.SPHERE, radius: 46, color: new THREE.Color(1, 1, 1), opacity: 0 }); edit.addSdf(bubble); scene.add(edit);
+// khi nhìn từ trên cao: ẩn phần cảnh dựng cao hơn 5 m (tán cây, đỉnh nhà dựng từ video vốn rất nhiễu khi nhìn từ trên), để lộ mặt đường, vỉa hè và các khối nhà
+const editTop = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY, softEdge: 1.2, sdfSmooth: 0, invert: false }), topBox = new SplatEditSdf({ type: SplatEditSdfType.BOX, color: new THREE.Color(1, 1, 1), opacity: 0 }); topBox.scale.set(400, 40, 400); topBox.position.set(0, 500, 0); editTop.addSdf(topBox); scene.add(editTop);
+
+$('lt').textContent = 'ĐANG DỰNG XE VÀ ÁNH SÁNG';
+// ── Quỹ đạo: đường cong mượt qua các vị trí camera (3 khung/giây) ──
+const V = a => new THREE.Vector3(...a), P = F.map(f => V(f.p)), FW = F.map(f => V(f.fwd)), UP = F.map(f => V(f.up));
+const curve = new THREE.CatmullRomCurve3(P, false, 'centripetal', 0.5);
+function posAt(t) { const u = clamp(t * FPS, 0, F.length - 1.0001), i = Math.floor(u), k = u - i, p0 = P[Math.max(i - 1, 0)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(i + 2, F.length - 1)], k2 = k * k, k3 = k2 * k;
+  const c = (a, b, c2, d) => 0.5 * ((2 * b) + (-a + c2) * k + (2 * a - 5 * b + 4 * c2 - d) * k2 + (-a + 3 * b - 3 * c2 + d) * k3); return new THREE.Vector3(c(p0.x, p1.x, p2.x, p3.x), c(p0.y, p1.y, p2.y, p3.y), c(p0.z, p1.z, p2.z, p3.z)); }
+function origPose(t) { const u = clamp(t * FPS, 0, F.length - 1.0001), i = Math.floor(u), k = u - i; return { p: posAt(t), fwd: FW[i].clone().lerp(FW[i + 1], k).normalize(), up: UP[i].clone().lerp(UP[i + 1], k).normalize() }; }
+function heading(t) { const d = posAt(t + 1.6).sub(posAt(t - 1.6)); d.y = 0; return d.lengthSq() > 1e-6 ? d.normalize() : new THREE.Vector3(0, 0, -1); }
+const CAMH = 1.3, groundY = t => (posAt(t - 1.2).y + posAt(t).y + posAt(t + 1.2).y) / 3 - CAMH;
+const speedAt = t => posAt(t + 0.5).distanceTo(posAt(t - 0.5)) * SCALE;                       // m/s theo thời gian thật của video
+
+// ── Môi trường phản chiếu cho thân xe: dựng từ chính vòm trời ──
+{ const es = new THREE.Scene(); es.add(sky.clone()); const g2 = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ color: 0x5c5a57 })); g2.rotation.x = -Math.PI / 2; g2.position.y = -1; es.add(g2);
+  for (const [x, c] of [[-14, 0x9a9690], [14, 0xa6a29b]]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(120, 9), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); w.position.set(x, 3.5, 0); w.rotation.y = Math.PI / 2; es.add(w); }
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(es, 0.03, 0.1, 3000).texture; pm.dispose(); }
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8d9299, 1.5)); const sun = new THREE.DirectionalLight(0xfff4e6, 2.0); sun.position.set(22, 18, -30); scene.add(sun);
+
+// ── Xe: mẫu ý tưởng dựng bằng hình học, sơn ngọc trai có lớp phủ bóng ──
+const car = new THREE.Group(), wheels = [], tailMat = new THREE.MeshStandardMaterial({ color: 0x3a0503, emissive: 0xff2414, emissiveIntensity: 1.6, fog: false }); let glow;
+{ const paint = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.0, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.3, fog: false }),
+    glass = new THREE.MeshPhysicalMaterial({ color: 0x6f8598, metalness: 1.0, roughness: 0.04, envMapIntensity: 1.2, fog: false }), dark = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.7, metalness: 0.2, fog: false }),
+    rim = new THREE.MeshStandardMaterial({ color: 0xc4c8cd, metalness: 0.95, roughness: 0.22, fog: false });
+  // mặt lướt: mỗi trạm dọc thân xe là một mặt cắt siêu elip (bề ngang w, đáy y0, đỉnh y1, độ vuông n, độ thu nóc tw); nối các trạm thành vỏ trơn
+  function loft(ctrl, mats, pick, N = 44, R = 40) { const cA = new THREE.CatmullRomCurve3(ctrl.map(c => new THREE.Vector3(c[0], c[1], c[3])), false, 'catmullrom', 0.5), cB = new THREE.CatmullRomCurve3(ctrl.map(c => new THREE.Vector3(c[2], c[4] ?? 3.2, c[5] ?? 1)), false, 'catmullrom', 0.5);
+    const pos = [], ix = [[], []];
+    for (let i = 0; i <= N; i++) { const A2 = cA.getPoint(i / N), B2 = cB.getPoint(i / N), z = A2.x, w = A2.y, y1 = A2.z, y0 = B2.x, e = 2 / B2.y, tw = B2.z;
+      for (let j = 0; j < R; j++) { const a = j / R * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); pos.push(w * Math.sign(c) * Math.abs(c) ** e * (sn > 0 ? mix(1, tw, sn ** 1.4) : 1), (y0 + y1) / 2 + (y1 - y0) / 2 * Math.sign(sn) * Math.abs(sn) ** e, z); } }
+    const P3 = k => [pos[3 * k], pos[3 * k + 1], pos[3 * k + 2]];
+    for (let i = 0; i < N; i++) for (let j = 0; j < R; j++) { const a = i * R + j, b2 = i * R + (j + 1) % R, c = a + R, d = b2 + R, pa = P3(a), pd = P3(d), g = pick((pa[0] + pd[0]) / 2, (pa[1] + pd[1]) / 2, (pa[2] + pd[2]) / 2); ix[g].push(a, b2, c, b2, d, c); }
+    const c0 = pos.length / 3; pos.push(0, (P3(0)[1] + P3(R / 2)[1]) / 2, P3(0)[2]); const c1 = c0 + 1; pos.push(0, (P3(N * R)[1] + P3(N * R + R / 2)[1]) / 2, P3(N * R)[2]);
+    for (let j = 0; j < R; j++) { ix[0].push(c0, (j + 1) % R, j, c1, N * R + j, N * R + (j + 1) % R); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex([...ix[0], ...ix[1]]); g.addGroup(0, ix[0].length, 0); g.addGroup(ix[0].length, ix[1].length, 1); g.computeVertexNormals(); const m = new THREE.Mesh(g, mats); car.add(m); return m; }
+  // thân: [z, bề ngang, đáy, đỉnh, độ vuông]
+  loft([[-2.24, 0.5, 0.46, 0.62, 2.4], [-2.1, 0.8, 0.38, 0.7, 3], [-1.7, 0.91, 0.28, 0.78, 3.4], [-1.0, 0.94, 0.24, 0.86, 3.6], [-0.2, 0.95, 0.23, 0.92, 3.6], [0.8, 0.95, 0.23, 0.95, 3.6], [1.6, 0.94, 0.24, 0.97, 3.6], [2.02, 0.935, 0.28, 0.96, 3.8], [2.2, 0.91, 0.36, 0.93, 3.8], [2.27, 0.86, 0.42, 0.88, 3.4]], [paint, dark], (x, y) => y < 0.36 ? 1 : 0);
+  // khoang kính: kính ở hông và trước sau, nóc và trụ giữa cùng màu sơn
+  loft([[-1.0, 0.74, 0.86, 0.93, 3, 0.9], [-0.62, 0.77, 0.86, 1.15, 3, 0.8], [-0.12, 0.76, 0.86, 1.36, 3, 0.74], [0.5, 0.75, 0.86, 1.43, 3, 0.72], [1.1, 0.75, 0.86, 1.4, 3, 0.73], [1.62, 0.76, 0.86, 1.2, 3, 0.8], [1.98, 0.74, 0.86, 0.95, 3, 0.9]], [paint, glass],
+    (x, y, z) => y < 0.93 ? 0 : 1, 40, 36);
+  const bx = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); car.add(o); return o; };
+  bx(1.34, 0.05, 0.04, tailMat, 0, 0.8, 2.275); bx(0.5, 0.11, 0.02, dark, 0, 0.6, 2.28); bx(0.13, 0.07, 0.17, dark, -0.98, 0.98, -0.62); bx(0.13, 0.07, 0.17, dark, 0.98, 0.98, -0.62);   // dải đèn hậu, biển số, gương
+  for (const [x, z] of [[-0.84, -1.42], [0.84, -1.42], [-0.84, 1.46], [0.84, 1.46]]) { const w = new THREE.Group();
+    const ty = new THREE.Mesh(new THREE.CylinderGeometry(0.345, 0.345, 0.25, 36), dark); ty.rotation.z = Math.PI / 2; w.add(ty);
+    const rm = new THREE.Mesh(new THREE.CylinderGeometry(0.235, 0.235, 0.26, 28), rim); rm.rotation.z = Math.PI / 2; w.add(rm);
+    for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.42, 0.045), dark); sp.rotation.x = k * Math.PI * 2 / 5; w.add(sp); }
+    w.position.set(x, 0.345, z); car.add(w); wheels.push(w);
+    const arch = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.46, 36), dark); arch.position.set(Math.sign(x) * 0.952, 0.345, z); arch.rotation.y = Math.sign(x) * Math.PI / 2; car.add(arch); }
+  const mkTex = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 256; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  // bóng đổ mềm và quầng đèn phanh: vẽ sau cảnh splat để không bị mặt đường che
+  const shT = mkTex(x => { const g = x.createRadialGradient(128, 128, 20, 128, 128, 126); g.addColorStop(0, 'rgba(0,0,0,.72)'); g.addColorStop(0.55, 'rgba(0,0,0,.42)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); });
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 6.4), new THREE.MeshBasicMaterial({ map: shT, transparent: true, depthWrite: false, fog: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.05; sh.renderOrder = 5; car.add(sh);
+  const glT = mkTex(x => { const g = x.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, 'rgba(255,70,40,.9)'); g.addColorStop(0.3, 'rgba(255,40,20,.32)'); g.addColorStop(1, 'rgba(255,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); });
+  glow = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.7), new THREE.MeshBasicMaterial({ map: glT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0.5 })); glow.position.set(0, 0.8, 2.31); glow.renderOrder = 8; car.add(glow);
+} scene.add(car);
+
+// ── Vệt dẫn đường phát sáng trên mặt đường, phía trước xe ──
+const ROUTE_N = 90, routeGeo = new THREE.BufferGeometry(); routeGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(ROUTE_N * 6), 3)); routeGeo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(ROUTE_N * 4), 2));
+{ const ix = []; for (let k = 0; k < ROUTE_N - 1; k++) { const a = 2 * k; ix.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } routeGeo.setIndex(ix); }
+const route = new THREE.Mesh(routeGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, a: { value: 1 } },
+  vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `varying vec2 u; uniform float t, a; void main(){ float e = 1.0 - abs(u.x * 2.0 - 1.0); float body = smoothstep(0.0, 0.5, e) * 0.34 + smoothstep(0.72, 1.0, e) * 0.2; float edge = smoothstep(0.1, 0.0, abs(e - 0.14)) * 0.5;
+    float dash = 0.75 + 0.25 * sin((u.y * 38.0 - t * 5.0)); float fd = smoothstep(0.0, 0.07, u.y) * (1.0 - smoothstep(0.45, 1.0, u.y)); gl_FragColor = vec4(vec3(0.36, 0.86, 1.0) * (body * dash + edge) * fd * a, 1.0); }` }));
+route.renderOrder = 6; route.frustumCulled = false; scene.add(route);
+function updRoute(t) { const p = routeGeo.attributes.position.array, uv = routeGeo.attributes.uv.array;
+  for (let k = 0; k < ROUTE_N; k++) { const tt = Math.min(t + 0.35 + k * 0.22, LEN - 0.01), c = posAt(tt), h = heading(tt), rx = -h.z, rz = h.x, w = 0.95; c.y = groundY(tt) + 0.06;
+    p.set([c.x - rx * w, c.y, c.z - rz * w, c.x + rx * w, c.y, c.z + rz * w], k * 6); uv.set([0, k / (ROUTE_N - 1), 1, k / (ROUTE_N - 1)], k * 4); }
+  routeGeo.attributes.position.needsUpdate = true; routeGeo.attributes.uv.needsUpdate = true; }
+// vòng quét lúc cảnh "hiện hình"
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 96), new THREE.MeshBasicMaterial({ color: 0x6fe3ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, opacity: 0 })); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 7; scene.add(ring);
+
+// ── Lớp nhà dựng bù: mỗi căn một khối, tan vào sương như bóng dáng phố ──
+$('lt').textContent = 'ĐANG DỰNG NHÀ HAI BÊN'; const walls = new THREE.Group(); scene.add(walls); let HJ = null;
+try { HJ = await fetch('houses.json').then(r => r.json()); const TL = new THREE.TextureLoader(), tex = {};
+  const cf = {}; for (const sd of ['L', 'R']) { tex[sd] = await TL.loadAsync('wall_' + sd + '.jpg'); tex[sd].colorSpace = THREE.SRGBColorSpace; tex[sd].anisotropy = renderer.capabilities.getMaxAnisotropy(); cf[sd] = await TL.loadAsync('conf_' + sd + '.jpg'); }
+  const baseY = (x, z) => { let bi = 0, bd = 1e9; for (let i = 0; i < P.length; i += 2) { const d = (P[i].x - x) ** 2 + (P[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } } return groundY(bi / FPS); };
+  // Mỗi căn là một khối 3D thật, không phải tấm phẳng: từng tầng (3,4 m) lùi vào hay đua ra theo độ sâu đo được từ điểm 3D của video; có bản sàn ban công, mái hiên tầng trệt,
+  // tường chắn mái, hông nhà và mái. Mặt trước từng tầng dán đúng đoạn video của căn đó. Ban công và mái hiên là cấu kiện suy ra theo tầng (kích thước điển hình), không phải đo từng cái.
+  const FLH = 3.4, LSUN = new THREE.Vector3(0.55, 0.22, -0.8).normalize();
+  for (const sd of ['L', 'R']) { const fp = [], fu = [], fc = [], fk = [], fy = [], fi = [], fl2 = [], bp = [], bc = [];
+    const tri = (A2, B2, C2, col, k) => { bp.push(...A2, ...B2, ...C2); for (let j = 0; j < 3; j++) bc.push(col.r * k, col.g * k, col.b * k); }, quad = (A2, B2, C2, D2, col, k = 1) => { tri(A2, B2, C2, col, k); tri(A2, C2, D2, col, k); };
+    // hộp chữ nhật đứng theo hướng nhà: p, q là hai mép dọc mặt trước (x, z); nhô ra d0..d1 theo pháp tuyến (âm = ra phía đường); cao y0..y1
+    const box = (p, q, nx, nz, d0, d1, y0, y1, col) => { const a0 = [p[0] + nx * d0, y0, p[1] + nz * d0], b0 = [q[0] + nx * d0, y0, q[1] + nz * d0], c0 = [q[0] + nx * d1, y0, q[1] + nz * d1], e0 = [p[0] + nx * d1, y0, p[1] + nz * d1], up = v => [v[0], y1, v[2]];
+      quad(a0, b0, up(b0), up(a0), col, 1); quad(b0, c0, up(c0), up(b0), col, 1); quad(c0, e0, up(e0), up(c0), col, 1); quad(e0, a0, up(a0), up(e0), col, 1); quad(up(a0), up(b0), up(c0), up(e0), col, 1); quad(a0, e0, c0, b0, col, 0.55); };
+    for (const h of HJ.houses) { if (h.side !== sd) continue; const H = h.h, yb = baseY((h.f0[0] + h.f1[0]) / 2, (h.f0[1] + h.f1[1]) / 2) - 0.1;
+      const c = new THREE.Color().setRGB(h.col[0] / 255, h.col[1] / 255, h.col[2] / 255, THREE.SRGBColorSpace), hsl = {}; c.getHSL(hsl, THREE.SRGBColorSpace); c.setHSL(hsl.h, hsl.h > 0.16 && hsl.h < 0.47 ? Math.min(hsl.s, 0.07) : Math.min(hsl.s * 0.9, 0.28), clamp(hsl.l * 1.3, 0.46, 0.74), THREE.SRGBColorSpace); c.multiply(new THREE.Color(1.0, 0.955, 0.885));   // tường trong video nằm trong bóng râm (tối và ngả xanh): nâng sáng và bù ấm để gần màu dưới nắng
+      let nx = h.b0[0] - h.f0[0], nz = h.b0[1] - h.f0[1]; const nl = Math.hypot(nx, nz) || 1, depth = nl; nx /= nl; nz /= nl;
+      const lit = 0.74 + 0.36 * Math.max(0, -(nx * LSUN.x + nz * LSUN.z)), isH = h.kind === 'nha', fls = h.fl && h.fl.length ? h.fl : [0], ins = isH ? 0.06 : 0, wd = Math.hypot(h.f1[0] - h.f0[0], h.f1[1] - h.f0[1]), tx = (h.f1[0] - h.f0[0]) / wd, tz = (h.f1[1] - h.f0[1]) / wd;
+      const P0 = [h.f0[0] + tx * ins, h.f0[1] + tz * ins], P1 = [h.f1[0] - tx * ins, h.f1[1] - tz * ins], dark = c.clone().multiplyScalar(0.5), slab = c.clone().lerp(new THREE.Color(0xd9d4cc), 0.5), rf = c.clone().lerp(new THREE.Color(0x8d8a86), 0.6);
+      for (let k = 0; k < fls.length; k++) { const r = fls[k], ya = k * FLH, yc = Math.min((k + 1) * FLH, H), n = fp.length / 3, A2 = [P0[0] + nx * r, P0[1] + nz * r], B2 = [P1[0] + nx * r, P1[1] + nz * r];
+        // mặt trước của tầng: dán ảnh video; sáng tối theo hướng nắng, sậm dần dưới bản sàn phía trên
+        fp.push(A2[0], yb + ya, A2[1], B2[0], yb + ya, B2[1], A2[0], yb + yc, A2[1], B2[0], yb + yc, B2[1]); fu.push(h.u0, ya / HJ.hmax, h.u1, ya / HJ.hmax, h.u0, yc / HJ.hmax, h.u1, yc / HJ.hmax); fy.push(ya, ya, yc, yc);
+        for (let j = 0; j < 4; j++) { fc.push(c.r, c.g, c.b); fk.push(isH ? 1 : 0.3); fl2.push(lit, j < 2 ? 0 : 1); } fi.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
+        box(P0, P1, nx, nz, r + 0.02, depth, yb + ya, yb + yc, c);                                                         // thân tầng: hông, lưng, đáy lộ ra khi tầng trên đua ra
+        if (isH && k >= 1 && wd > 2.4) { const bw = 0.75, e = 0.28, Q0 = [P0[0] + tx * e, P0[1] + tz * e], Q1 = [P1[0] - tx * e, P1[1] - tz * e];
+          box(Q0, Q1, nx, nz, r - bw, r, yb + ya - 0.14, yb + ya, slab); box(Q0, Q1, nx, nz, r - bw, r - bw + 0.05, yb + ya, yb + ya + 0.95, dark);                            // bản sàn ban công và lan can
+          box(Q0, [Q0[0] + tx * 0.05, Q0[1] + tz * 0.05], nx, nz, r - bw, r, yb + ya, yb + ya + 0.95, dark); box([Q1[0] - tx * 0.05, Q1[1] - tz * 0.05], Q1, nx, nz, r - bw, r, yb + ya, yb + ya + 0.95, dark); } }
+      if (isH) { const r0 = fls[0], rt = fls[fls.length - 1];
+        box(P0, P1, nx, nz, r0 - 1.0, r0, yb + 2.95, yb + 3.07, c.clone().lerp(new THREE.Color(((h.a0 * 7) | 0) % 3 === 0 ? 0x4a6b8a : ((h.a0 * 7) | 0) % 3 === 1 ? 0x8a8f96 : 0x6d7f5a), 0.6));   // mái hiên tầng trệt
+        box(P0, P1, nx, nz, rt, rt + 0.16, yb + H, yb + H + 0.55, c); quad([P0[0] + nx * rt, yb + H, P0[1] + nz * rt], [P1[0] + nx * rt, yb + H, P1[1] + nz * rt], [P1[0] + nx * depth, yb + H, P1[1] + nz * depth], [P0[0] + nx * depth, yb + H, P0[1] + nz * depth], rf, 1); }
+      // Các dãy nhà phía sau, nơi camera không bao giờ thấy: khối nhà SINH RA theo quy luật (không đo), lấy bề ngang và tông màu của căn mặt tiền, cao thấp lệch nhau.
+      // Mục đích: nhìn từ trên cao con phố đầy đủ hình khối, không còn khoảng trống.
+      { let sd0 = Math.abs(Math.sin(h.a0 * 12.9898 + (sd === 'L' ? 1 : 7)) * 43758.5453) % 1; const rnd = () => (sd0 = (sd0 * 9301 + 0.2113) % 1); let d0 = (isH ? depth : 5.5) + 0.6 + rnd() * 1.2;
+        for (let row = 0; row < 5 && wd > 1.2; row++) { const dd = 9 + rnd() * 6, hh = clamp((isH ? H : 8.5) * (0.6 + rnd() * 0.75), 4, 19), cc = c.clone().lerp(new THREE.Color().setHSL(0.07 + rnd() * 0.06, 0.1 + rnd() * 0.12, 0.5 + rnd() * 0.22), 0.6), e2 = rnd() * 0.5;
+          const Q0 = [P0[0] + tx * e2, P0[1] + tz * e2], Q1 = [P1[0] - tx * e2 * 0.5, P1[1] - tz * e2 * 0.5]; box(Q0, Q1, nx, nz, d0, d0 + dd, yb, yb + hh, cc); box(Q0, Q1, nx, nz, d0, d0 + dd, yb + hh, yb + hh + 0.12, cc.clone().lerp(new THREE.Color(0x8d8a86), 0.6));
+          if (wd > 3 && rnd() > 0.35) { const s0 = [Q0[0] + tx * wd * 0.15, Q0[1] + tz * wd * 0.15], s1 = [Q0[0] + tx * wd * 0.6, Q0[1] + tz * wd * 0.6]; box(s0, s1, nx, nz, d0 + dd * 0.55, d0 + dd * 0.9, yb + hh, yb + hh + 2.3, cc); }
+          d0 += dd + (rnd() > 0.7 ? 2.5 : 0.5); } } }
+    const gb = new THREE.BufferGeometry(); gb.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); gb.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3)); gb.computeVertexNormals();
+    walls.add(new THREE.Mesh(gb, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x2a2825 })));
+    const gf = new THREE.BufferGeometry(); gf.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); gf.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2)); gf.setAttribute('hc', new THREE.Float32BufferAttribute(fc, 3)); gf.setAttribute('cut', new THREE.Float32BufferAttribute(fk, 1)); gf.setAttribute('hy', new THREE.Float32BufferAttribute(fy, 1)); gf.setAttribute('lt', new THREE.Float32BufferAttribute(fl2, 2)); gf.setIndex(fi);
+    walls.add(new THREE.Mesh(gf, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: tex[sd] }, conf: { value: cf[sd] }, haze: { value: HAZE } },
+      vertexShader: 'attribute vec3 hc; attribute float cut, hy; attribute vec2 lt; varying vec2 u, l2; varying float d, k, y; varying vec3 c0; varying vec3 w; void main(){ u = uv; c0 = hc; k = cut; y = hy; l2 = lt; w = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); d = -mv.z; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: `varying vec2 u, l2; varying float d, k, y; varying vec3 c0, w; uniform sampler2D map, conf; uniform vec3 haze;
+        void main(){
+          // Giữ tối đa hình thu được: nơi các khung hình nhất trí (cấu trúc thật: cửa, biển, ban công) thì dùng nguyên ảnh nét;
+          // nơi bị che hoặc nhoè thì dùng chính ảnh đó ở mức rất mịn, pha nhẹ màu tường của căn. Chuyển tiếp êm theo độ tin của từng điểm.
+          vec3 sharp = texture2D(map, u).rgb, soft = texture2D(map, u, 4.5).rgb; float cfd = texture2D(conf, u).r;
+          soft = mix(soft, vec3(dot(soft, vec3(0.3, 0.59, 0.11))), 0.55); float up = smoothstep(4.2, 7.0, y); vec3 base = mix(soft, c0, mix(0.45, 0.85, max(up, 1.0 - k))); vec3 c = mix(base, sharp, smoothstep(0.22, 0.7, cfd) * k * (1.0 - 0.8 * up));
+          c *= l2.x * (1.0 - 0.3 * smoothstep(0.72, 1.0, l2.y) * step(0.5, k));   // nắng theo hướng mặt nhà, bóng râm dưới ban công tầng trên
+          c = mix(c, haze, 0.05 + 0.95 * smoothstep(30.0, 86.0, d)); gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }` })));
+  }
+} catch (e) { console.warn('không nạp được lớp nhà dựng bù', e); }
+// ── Mặt đường sắc nét: lưới three.js dán ảnh ghép nhìn từ trên xuống, làm từ chính video (road.py). Xe và người đi qua đã bị loại khỏi ảnh ghép ──
+$('lt').textContent = 'ĐANG TRẢI MẶT ĐƯỜNG'; let RJ = null, roadU = null; const roadAt = (a, key) => { const i = clamp(a, 0, RJ.st.length - 1.001), k = Math.floor(i), f = i - k; return mix(RJ[key][k], RJ[key][k + 1], f); };
+try { RJ = await fetch('road.json').then(r => r.json()); const TL = new THREE.TextureLoader(); roadU = { car: { value: new THREE.Vector3() }, R: { value: 46 }, haze: { value: HAZE } };
+  for (let k = 0; k < RJ.tiles; k++) { const tx = await TL.loadAsync(`road_${k}.jpg`); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = renderer.capabilities.getMaxAnisotropy(); tx.generateMipmaps = true;
+    const a0 = k * RJ.tile_m, a1 = Math.min((k + 1) * RJ.tile_m, RJ.len), pos = [], uv = [], ix = [], ed = []; let n = 0;
+    for (let a = a0; ; a = Math.min(a + 1, a1)) { const x = roadAt(a, 'x'), z = roadAt(a, 'z'), nx = roadAt(a, 'nx'), nz = roadAt(a, 'nz'), y = roadAt(a, 'y'), lo = roadAt(a, 'lo') + 0.1, hi = roadAt(a, 'hi') - 0.1, u = (a - a0) / RJ.tile_m;
+      ed.push(lo, hi - lo, lo, hi - lo); pos.push(x + nx * lo, y, z + nz * lo, x + nx * hi, y, z + nz * hi); uv.push(u, (lo - RJ.l0) / (RJ.l1 - RJ.l0), u, (hi - RJ.l0) / (RJ.l1 - RJ.l0)); if (n) { const q = 2 * n - 2; ix.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } n++; if (a >= a1) break; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('ed', new THREE.Float32BufferAttribute(ed, 2)); g.setIndex(ix);
+    scene.add(new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: tx }, ...roadU },
+      vertexShader: 'attribute vec2 ed; varying vec2 ev; varying vec2 u; varying vec3 w; void main(){ u = uv; ev = ed; w = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }',
+      fragmentShader: `varying vec2 u; varying vec3 w; uniform sampler2D map; uniform vec3 car, haze; uniform float R; varying vec2 ev;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        void main(){ float lt = u.y * 14.0 - 8.0, e = min(lt - ev.x, ev.x + ev.y - lt); vec3 c = mix(texture2D(map, u, 5.5).rgb * 1.04, texture2D(map, u).rgb, smoothstep(0.1, 1.0, e)); c = mix(vec3(0.27, 0.27, 0.28), c, smoothstep(0.015, 0.07, dot(c, vec3(0.333))));   /* chỗ ảnh ghép không có mẫu (đầu tuyến): tô màu nhựa đường thay cho mảng đen */
+          float g = (h(floor(w.xz * 260.0)) - 0.5) * 0.07 + (h(floor(w.xz * 70.0)) - 0.5) * 0.05; c *= 1.0 + g;   // hạt nhựa đường mịn, sắc khi lại gần
+          float d = distance(w.xz, car.xz); c = mix(c, haze, smoothstep(R - 14.0, R + 12.0, d)); gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }` }))); }
+} catch (e) { console.warn('không nạp được mặt đường', e); RJ = null; }
+
+// ── Giao thông mô phỏng: xe máy và ô tô dựng bằng three.js, chạy đúng chiều (đi bên phải), chỉ để minh hoạ, không phải xe trong video ──
+const ARC = [0]; for (let i = 1; i < P.length; i++) ARC.push(ARC[i - 1] + P[i].distanceTo(P[i - 1]));
+const arcAtT = t => { const u = clamp(t * FPS, 0, P.length - 1.001), i = Math.floor(u); return mix(ARC[i], ARC[i + 1], u - i); };
+const tAtArc = a => { let lo = 0, hi = P.length - 1; a = clamp(a, 0, ARC[hi] - 0.01); while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ARC[m] > a) hi = m; else lo = m; } return (lo + (a - ARC[lo]) / Math.max(ARC[hi] - ARC[lo], 1e-6)) / FPS; };
+const camFwd = new THREE.Vector3(); const traffic = new THREE.Group(), agents = []; scene.add(traffic);
+{ const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.1, fog: false, ...o }), dk = std(0x17191c, { roughness: 0.8 }), chrome = std(0xb8bcc2, { metalness: 0.9, roughness: 0.3 }), skin = std(0xc99a78), trou = std(0x2a2f3a);
+  const gWheel = new THREE.TorusGeometry(0.235, 0.075, 10, 22), gBody = new THREE.CapsuleGeometry(0.15, 0.62, 6, 12), gShield = new THREE.BoxGeometry(0.34, 0.52, 0.06), gSeat = new THREE.BoxGeometry(0.26, 0.09, 0.62), gBar = new THREE.CylinderGeometry(0.018, 0.018, 0.62, 8),
+    gTorso = new THREE.CapsuleGeometry(0.165, 0.34, 6, 12), gHead = new THREE.SphereGeometry(0.135, 16, 12), gLeg = new THREE.CapsuleGeometry(0.065, 0.36, 4, 8), gArm = new THREE.CapsuleGeometry(0.048, 0.4, 4, 8), gLamp = new THREE.SphereGeometry(0.05, 8, 6), gVisor = new THREE.SphereGeometry(0.118, 14, 10, 0, Math.PI * 2, Math.PI * 0.32, Math.PI * 0.3);
+  const tailL = new THREE.MeshBasicMaterial({ color: 0xff3020, fog: false }), headL = new THREE.MeshBasicMaterial({ color: 0xfff6dc, fog: false });
+  const shC = document.createElement('canvas'); shC.width = shC.height = 128; { const x = shC.getContext('2d'), g = x.createRadialGradient(64, 64, 6, 64, 64, 62); g.addColorStop(0, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
+  const shM = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shC), transparent: true, depthWrite: false, fog: false });
+  const BIKE = [0xb3261e, 0x1d4e89, 0x2b2d31, 0xe8e9eb, 0x3d7a4a, 0xd98a1a], HELM = [0xf2f2f2, 0xd6392b, 0xf2c230, 0x2a6fb3, 0x1c1e22, 0xe57aa5], JACK = [0x2f5d8a, 0x3a3d44, 0x7a2e2a, 0x4f6b3c, 0x8a8f96, 0xc9b28a, 0x1f8a70];
+  const pick = a => a[Math.floor(Math.random() * a.length)], M = (g, m, x, y, z, rx = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); return o; };
+  // chi nối hai điểm bằng một khối trụ bo đầu (tay, chân, thân, càng xe)
+  const V3 = (x, y, z) => new THREE.Vector3(x, y, z), YA = V3(0, 1, 0), limb = (g, m, A2, B2, r) => { const d = B2.clone().sub(A2), L = d.length(), o = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(L - 2 * r, 0.01), 4, 10), m); o.position.copy(A2).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(YA, d.normalize()); g.add(o); };
+  function mkBike() { const g = new THREE.Group(), bm = std(pick(BIKE), { roughness: 0.35, metalness: 0.3 }), hm = std(pick(HELM), { roughness: 0.3 }), jm = std(pick(JACK));
+    const w1 = M(gWheel, dk, 0, 0.31, -0.64); w1.rotation.y = Math.PI / 2; const w2 = M(gWheel, dk, 0, 0.31, 0.6); w2.rotation.y = Math.PI / 2; g.add(w1, w2);
+    limb(g, bm, V3(0, 0.5, -0.38), V3(0, 0.56, 0.52), 0.15); limb(g, bm, V3(0, 0.5, -0.4), V3(0, 0.92, -0.46), 0.13); limb(g, chrome, V3(0, 0.31, -0.64), V3(0, 1.02, -0.4), 0.03);          // thân, yếm, càng trước
+    g.add(M(gSeat, dk, 0, 0.76, 0.22), M(gBar, chrome, 0, 1.03, -0.4, 0, Math.PI / 2), M(gLamp, headL, 0, 0.9, -0.6), M(gLamp, tailL, 0, 0.7, 0.66));
+    limb(g, jm, V3(0, 0.9, 0.2), V3(0, 1.4, 0.06), 0.17); g.add(M(gHead, hm, 0, 1.6, 0.02)); const vz = M(gVisor, dk, 0, 1.6, -0.035); g.add(vz); limb(g, jm, V3(-0.19, 1.37, 0.06), V3(0.19, 1.37, 0.06), 0.085); limb(g, dk, V3(0, 0.6, -0.86), V3(0, 0.62, -0.42), 0.035); limb(g, dk, V3(0, 0.62, 0.36), V3(0, 0.6, 0.84), 0.035);                                                                                  // thân người, mũ bảo hiểm
+    for (const sx of [-1, 1]) { limb(g, jm, V3(sx * 0.2, 1.36, 0.05), V3(sx * 0.27, 1.05, -0.38), 0.05); limb(g, trou, V3(sx * 0.13, 0.86, 0.18), V3(sx * 0.2, 0.62, -0.14), 0.075); limb(g, trou, V3(sx * 0.2, 0.62, -0.14), V3(sx * 0.2, 0.36, -0.06), 0.06); }
+    const sh = M(new THREE.PlaneGeometry(1.1, 2.2), shM, 0, 0.04, 0); sh.rotation.x = -Math.PI / 2; sh.renderOrder = 5; g.add(sh); return g; }
+  function mkCar(col) { const g = car.clone(true), pm = new THREE.MeshPhysicalMaterial({ color: col, metalness: 0.3, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.1, fog: false });
+    g.traverse(o => { if (o.isMesh) { if (Array.isArray(o.material)) o.material = o.material.map(m => m.isMeshPhysicalMaterial && m.metalness < 0.5 ? pm : m); else if (o.material.isMeshPhysicalMaterial && o.material.metalness < 0.5) o.material = pm; if (o.material && o.material.blending === THREE.AdditiveBlending) o.visible = false; } }); g.visible = true; g.scale.setScalar(1); return g; }
+  const N_ON = 9, N_SAME = 5;
+  for (let i = 0; i < N_ON + N_SAME + 2; i++) { const kind = i < N_ON ? 'on' : i < N_ON + N_SAME ? 'same' : 'car', grp = kind === 'car' ? mkCar(i % 2 ? 0x2b3a4d : 0x8b1d1d) : mkBike(); traffic.add(grp);
+    agents.push({ kind, grp, da: (kind === 'same' ? 12 : -30) + Math.random() * 70, v: kind === 'same' ? 2.6 + Math.random() * 1.6 : -(kind === 'car' ? 4.2 + Math.random() * 1.2 : 4.6 + Math.random() * 3.2), k: Math.random(), ph: Math.random() * 6.28 }); } }
+function updTraffic(dt, t, cp, vis) { if (!RJ) { traffic.visible = false; return; } const aCar = arcAtT(t), vCar = speedAt(t) / SCALE * RATE;
+  for (const g of agents) { if (!hold) g.da += (g.v - vCar) * dt;
+    if (g.da < -26) { g.da = 50 + Math.random() * 14; g.k = Math.random(); g.ok = undefined; } if (g.da > 68) { g.da = -24 - Math.random() * 4; g.k = Math.random(); g.ok = undefined; }
+    const a = aCar + g.da, tt = tAtArc(a), c = posAt(tt), hd = heading(tt), lo = roadAt(a, 'lo'), hi = roadAt(a, 'hi'), wv = Math.sin(tt * 0.9 + g.ph) * 0.22;
+    // đi bên phải: xe cùng chiều nép mép phải lòng đường, xe ngược chiều ở nửa trái
+    const nearCar = g.kind === 'on' && agents.some(o => o.kind === 'car' && o.grp.visible && Math.abs(o.da - g.da) < 7.5); g.sq = mix(g.sq ?? 0, nearCar ? 1 : 0, 0.06);
+    if (shotIdx === 3 && g.kind === 'same' && g.da > -10 && g.da < 9) { g.grp.visible = false; continue; }
+    let lat = g.kind === 'same' ? clamp(mix(2.15, hi - 0.6, g.k), 2.1, Math.max(2.1, hi - 0.5)) : g.kind === 'car' ? Math.min(-3.6, lo + 1.25) : Math.max(mix(mix(Math.min(-3.0, lo + 0.6), -3.0, g.k * g.k), -2.9, g.sq), lo + 0.45);
+    if (g.ok === undefined) { let mn = 0, mx = 99; for (let q = -20; q <= 50; q += 5) { mn = Math.min(mn, -roadAt(aCar + q, 'lo')); mx = Math.min(mx, roadAt(aCar + q, 'hi')); } const wl = Math.min(...[-20, -5, 10, 25, 40].map(q => -roadAt(aCar + q, 'lo'))); g.ok = g.kind === 'same' ? mx > 2.7 : g.kind === 'car' ? wl > 4.9 : wl > 3.0; }
+    const room = g.ok, edge = sstep(-26, -21, g.da) * (1 - sstep(44, 52, g.da)), sc = room && a > 2 && a < ARC[ARC.length - 1] - 2 ? edge * vis : 0;
+    g.grp.visible = sc > 0.02 && $('bt2').getAttribute('aria-pressed') === 'true'; if (!g.grp.visible) continue; lat += wv;
+    g.grp.position.set(c.x - hd.z * lat, groundY(tt), c.z + hd.x * lat); const near = 1, dc = g.grp.position.clone().sub(camera.position); if (dc.dot(camFwd.set(0, 0, -1).applyQuaternion(camera.quaternion)) < 0.4 && dc.length() < 6) { g.grp.visible = false; continue; } const dir = g.v < 0 ? -1 : 1; g.grp.rotation.set(0, Math.atan2(-hd.x * dir, -hd.z * dir), g.kind === 'car' ? 0 : Math.cos(tt * 0.9 + g.ph) * 0.05 * dir, 'YXZ'); g.grp.scale.setScalar(mix(0.85, 1, sc) / SCALE); } }
+let wallsUser = true; $('bw').onclick = () => { wallsUser = !wallsUser; walls.visible = wallsUser; $('bw').setAttribute('aria-pressed', String(wallsUser)); };
+
+// ── Ô so sánh: khung hình thật của video, chạy đồng bộ (5 tờ ảnh, mỗi tờ 8 × 7 khung) ──
+const sheets = [], pc = $('pc').getContext('2d'), hi = new Image(); hi.src = 'src_hi.jpg'; const HI0 = 14; for (let s = 0; s < 5; s++) { const im = new Image(); im.src = `src_${s}.jpg`; sheets.push(im); }
+function drawPip(t, big) { const i = clamp(Math.round(t * FPS), 0, F.length - 1), j = i - HI0;
+  if (big && j >= 0 && j < 18 && hi.complete && hi.naturalWidth) { pc.drawImage(hi, (j % 6) * 960, Math.floor(j / 6) * 540, 960, 540, 0, 0, 960, 540); return; }
+  const s = Math.floor(i / 56), k = i % 56, im = sheets[s]; if (im && im.complete && im.naturalWidth) pc.drawImage(im, (k % 8) * 320, Math.floor(k / 8) * 180, 320, 180, 0, 0, 960, 540); }
+
+// ── Bản đồ nhỏ, xoay theo hướng xe ──
+const mc = $('mc').getContext('2d'), JX = P[Math.min(188, P.length - 1)];
+function drawMini(t, cp, hd) { const W = 312, k = 3.1; mc.setTransform(1, 0, 0, 1, 0, 0); mc.fillStyle = 'rgba(14,17,21,.9)'; mc.fillRect(0, 0, W, W);
+  const ang = Math.atan2(hd.x, -hd.z); mc.translate(W / 2, W * 0.62); mc.rotate(-ang); mc.scale(k, k); mc.translate(-cp.x, -cp.z);
+  if (HJ && walls.visible) { mc.fillStyle = 'rgba(244,241,234,.34)'; for (const h of HJ.houses) { if (Math.abs(h.f0[0] - cp.x) > 90 || Math.abs(h.f0[1] - cp.z) > 90) continue; mc.beginPath(); mc.moveTo(h.f0[0], h.f0[1]); mc.lineTo(h.f1[0], h.f1[1]); mc.lineTo(h.b1[0], h.b1[1]); mc.lineTo(h.b0[0], h.b0[1]); mc.closePath(); mc.fill(); } }
+  mc.lineCap = 'round'; mc.lineJoin = 'round'; mc.strokeStyle = 'rgba(255,255,255,.4)'; mc.lineWidth = 7.5; mc.beginPath(); P.forEach((p, i) => i ? mc.lineTo(p.x, p.z) : mc.moveTo(p.x, p.z)); mc.stroke();
+  mc.strokeStyle = '#6fe3ff'; mc.lineWidth = 2.2; mc.beginPath(); const i0 = Math.floor(t * FPS); for (let i = i0; i < P.length; i++) i === i0 ? mc.moveTo(cp.x, cp.z) : mc.lineTo(P[i].x, P[i].z); mc.stroke();
+  mc.fillStyle = '#ffb65c'; mc.beginPath(); mc.arc(JX.x, JX.z, 2.6, 0, 7); mc.fill();
+  mc.setTransform(1, 0, 0, 1, 0, 0); mc.translate(W / 2, W * 0.62); mc.fillStyle = '#fff'; mc.beginPath(); mc.moveTo(0, -11); mc.lineTo(7.5, 8); mc.lineTo(0, 4); mc.lineTo(-7.5, 8); mc.closePath(); mc.fill(); }
+
+// ── Kịch bản trình diễn: các cảnh máy nối nhau, chỉ đi qua góc nhìn đã kiểm là sạch ──
+const RATE = 1.6, T0 = 5.4, SHOW_LEN = 48;
+const SHOTS = [ // [bắt đầu (giây), lùi, cao, lệch ngang, nhìn xa phía trước, góc mở, lời dẫn, tên chương, số liệu]
+  [0.0, 0, 0, 0, 0, 0, 'Một video hành trình. Một camera. 93 giây.', 'Đầu vào', null],
+  [4.6, 6.4, 2.25, 0.0, 7, 56, 'Con phố được dựng lại thành không gian 3D', 'Dựng lại', [[280, 'khung hình'], [474, 'nghìn điểm 3D'], [272, 'mét phố']]],
+  [11.0, 6.0, 2.1, 0.9, 7, 56, 'Camera ảo bám đuôi: góc nhìn chưa từng được quay', 'Camera ảo', null],
+  [19.0, 5.3, 1.15, -1.55, 9, 50, 'Hạ thấp, áp sát mặt đường dựng lại từ video', 'Áp sát', null],
+  [27.0, 8.6, 3.1, 0.6, 10, 60, 'Sau: nhà hai bên được dựng bù vào đúng chỗ đó', 'Dựng bù', [[129, 'khối nhà'], [0, 'đoạn tường rào']]],
+  [36.0, 6.2, 2.2, -0.5, 7, 56, 'Dữ liệu vào càng dồi dào, thực tại càng sắc nét', 'Tầm nhìn', [[1, 'camera hôm nay'], [3, 'camera: bước kế tiếp']]],
+  [SHOW_LEN, 6.2, 2.2, -0.5, 7, 56, '', '', null]];
+const T_IN = 1.1, T_OUT = 4.6;                       // 0–1,1 s: tấm tên; tới 4,6 s: video thật giữa màn hình rồi camera lùi ra
+if (HJ) { SHOTS[4][8] = [[HJ.houses.filter(h => h.kind === 'nha').length, 'khối nhà'], [HJ.houses.filter(h => h.kind !== 'nha').length, 'đoạn tường rào']]; }
+let CMP = Q.get('cmp') === null ? null : +Q.get('cmp'); if (CMP !== null) { document.body.classList.add('cmp'); canvas.style.filter = 'none'; }
+let endNow = false, shotIdx = 0, hiK = 0; const setHi = v => $('bh').setAttribute('aria-pressed', String(v)); let mode = Q.get('m') || 'show', tau = +(Q.get('tau') || 0), tPath = T0, drive = { yaw: 0, h: 2.2, dist: 6.2, ty: 0, th: 2.2, td: 6.2 }, capNow = '', eyeNow = '', statNow = null, statT0 = 0, hold = Q.get('hold') === '1';
+function setCap(s, eye) { if (s === capNow) return; capNow = s; eyeNow = eye || ''; const c = $('cap'), e = $('eye'); c.classList.remove('on'); e.classList.remove('on'); setTimeout(() => { c.textContent = capNow; e.textContent = eyeNow; if (capNow) { c.classList.add('on'); e.classList.add('on'); } }, 350); }
+// số liệu: hiện theo chương, đếm tăng dần từ 0
+function setStats(st, now) { if (st !== statNow) { statNow = st; statT0 = now; const el = $('stats'); el.classList.toggle('on', !!st); if (st) el.innerHTML = st.map(x => `<div><b>0</b><span>${x[1]}</span></div>`).join(''); }
+  if (statNow) { const k = 1 - Math.pow(1 - clamp((now - statT0) / 1400, 0, 1), 3), bs = $('stats').querySelectorAll('b'); statNow.forEach((x, i) => { bs[i].textContent = Math.round(x[0] * k); }); } }
+function setHold(h) { hold = h; $('bpi').setAttribute('d', h ? 'M3 2l9 5-9 5z' : 'M3 2h3v10H3zM8 2h3v10H8z'); $('bp').setAttribute('aria-label', h ? 'Chạy tiếp' : 'Tạm dừng'); }
+$('bh').onclick = () => { const on = $('bh').getAttribute('aria-pressed') !== 'true'; if (mode !== 'drive') setMode('drive'); Object.assign(drive, on ? { th: 11, td: 15, ty: drive.ty + 0.55 } : { th: 2.2, td: 6.2, ty: Math.round(drive.ty / (2 * Math.PI)) * 2 * Math.PI }); setHi(on); };
+$('bp').onclick = () => setHold(!hold); $('bt2').onclick = () => $('bt2').setAttribute('aria-pressed', String($('bt2').getAttribute('aria-pressed') !== 'true')); addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); setHold(!hold); } });
+const sunW = new THREE.Vector3(0.55, 0.22, -0.8).normalize(), sv = new THREE.Vector3();
+function setMode(m) { mode = m; for (const b of document.querySelectorAll('#ctl button[data-m]')) b.setAttribute('aria-pressed', String(b.dataset.m === m)); document.body.classList.toggle('show', m === 'show');
+  $('hint').classList.toggle('on', m === 'drive'); if (m === 'drive') { shotIdx = -1; for (const id of ['dash', 'mini', 'tagv', 'fps']) $(id).style.opacity = 1; setCap(''); statNow = null; $('stats').classList.remove('on'); $('title').classList.remove('on'); $('chap').style.opacity = 0; setTimeout(() => $('hint').classList.remove('on'), 5000); bubble.radius = 46; } else { tau = 0; $('chap').style.opacity = 1; setHi(false); Object.assign(drive, { th: 2.2, td: 6.2, ty: 0, yaw: 0, h: 2.2, dist: 6.2 }); } }
+for (const b of document.querySelectorAll('#ctl button[data-m]')) b.onclick = () => setMode(b.dataset.m);
+// tự lái: kéo để xoay quanh xe trong giới hạn đã kiểm, cuộn hoặc chụm để lại gần
+{ let dn = null, pts = new Map(), pinch = 0;
+  canvas.addEventListener('pointerdown', e => { if (mode !== 'drive') return; pts.set(e.pointerId, e); dn = { x: e.clientX, y: e.clientY, yaw: drive.ty, h: drive.th }; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); pinch = 0; });
+  canvas.addEventListener('pointermove', e => { if (!dn || mode !== 'drive') return; pts.set(e.pointerId, e);
+    if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) drive.td = clamp(drive.td * pinch / d, 3.6, 30); pinch = d; return; }
+    drive.ty = dn.yaw - (e.clientX - dn.x) * 0.006; drive.th = clamp(dn.h * Math.exp((e.clientY - dn.y) * 0.006), 1.1, 17); setHi(drive.th > 5); });
+  const up = e => { pts.delete(e.pointerId); if (!pts.size) { dn = null; canvas.classList.remove('drag'); } pinch = 0; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', e => { if (mode !== 'drive') return; e.preventDefault(); drive.td = clamp(drive.td * Math.exp(e.deltaY * 0.0012), 3.6, 30); }, { passive: false }); }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; } addEventListener('resize', resize); resize();
+// phép chiếu: trộn giữa thông số camera thật (lúc đứng ở góc gốc) và ống kính của camera ảo
+const PM = new THREE.Matrix4(), PE = new THREE.Matrix4();
+function setProj(k, fov) { camera.fov = fov; camera.updateProjectionMatrix(); if (k <= 0) return; const c = A.cam, n = 0.1, f = 2000, p11 = 2 * c.fy / c.h, p00 = p11 * (c.fx / c.fy) / camera.aspect;
+  PE.set(p00, 0, 0, 0, 0, p11, 0, 0, 0, 0, -(f + n) / (f - n), -2 * f * n / (f - n), 0, 0, -1, 0); PM.copy(camera.projectionMatrix); for (let i = 0; i < 16; i++) PM.elements[i] = mix(PM.elements[i], PE.elements[i], k);
+  camera.projectionMatrix.copy(PM); camera.projectionMatrixInverse.copy(PM).invert(); }
+// dịch ống kính lên: xe nằm cao hơn trong khung, chừa chỗ cho lời dẫn phía dưới
+function lensShift(k) { if (k <= 0) return; camera.projectionMatrix.elements[9] = -0.2 * k; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), mm = new THREE.Matrix4(), UPY = new THREE.Vector3(0, 1, 0), camP = new THREE.Vector3(); let prevSpd = 0, brake = 0, wheelAng = 0, roll = 0, prevHd = null;
+function chaseCam(cp, hd, back, hgt, lat, look) { const af = clamp(1.15 / camera.aspect, 1, 1.8); back *= af; hgt *= 1 + 0.3 * (af - 1); lat /= af; const right = new THREE.Vector3().crossVectors(hd, UPY), p = cp.clone().addScaledVector(hd, -back).addScaledVector(right, lat); p.y = cp.y + hgt; const tg = cp.clone().addScaledVector(hd, look).setY(cp.y + 1.05); mm.lookAt(p, tg, UPY); return { p, q: new THREE.Quaternion().setFromRotationMatrix(mm) }; }
+function frame(dt, now) {
+  let t, kOrig = 0, fov = 56, cam, carA = 1, R = 46, rt = 1;
+  if (mode === 'show') { if (!hold) tau += dt; if (tau >= SHOW_LEN) { tau = 0; } t = T0 + tau * RATE;
+    let i = 0; while (i < SHOTS.length - 2 && tau >= SHOTS[i + 1][0]) i++; const s = SHOTS[Math.max(i, 1)], pv = SHOTS[Math.max(i - 1, 1)], k = i <= 1 ? 1 : sstep(s[0], s[0] + 2.6, tau), L = (a, b) => mix(a, b, k); const inShot = tau > T_IN + 0.3 && tau < SHOTS[i][0] + 6.4 && tau < SHOW_LEN - 1; const before = i === 4 && tau < SHOTS[4][0] + 3.4; walls.visible = wallsUser && i === 4 && !before; setCap(inShot ? (before ? 'Trước: nơi camera không thấy là khoảng trống' : SHOTS[i][6]) : '', `0${i + 1} · ${SHOTS[i][7]}` + (i === 4 ? (before ? ' · trước' : ' · sau') : '')); setStats(tau > SHOTS[i][0] + (i === 4 ? 3.8 : 0.9) && tau < SHOTS[i][0] + (i === 4 ? 8.6 : 6.4) ? SHOTS[i][8] : null, now);
+    document.querySelectorAll('#chap b').forEach((b2, j) => { const a0 = SHOTS[j][0], a1 = SHOTS[j + 1][0]; b2.style.width = clamp((tau - a0) / (a1 - a0), 0, 1) * 100 + '%'; });
+    const cp = posAt(t); cp.y = groundY(t); const hd = heading(t), sway = Math.sin(now * 0.00045) * 0.22, ch = chaseCam(cp, hd, L(pv[1], s[1]), L(pv[2], s[2]) + Math.sin(now * 0.0007) * 0.05, L(pv[3], s[3]) + sway, L(pv[4], s[4])); fov = L(pv[5], s[5]);
+    kOrig = 1 - sstep(T_OUT, T_OUT + 3.6, tau); const o = origPose(t); mm.lookAt(o.p, o.p.clone().add(o.fwd), o.up); qa.setFromRotationMatrix(mm); cam = { p: o.p.clone().lerp(ch.p, 1 - kOrig), q: qa.clone().slerp(ch.q, 1 - kOrig) }; cam.p.y += Math.sin(Math.PI * (1 - kOrig)) * 1.1;
+    carA = sstep(4.9, 5.7, (1 - kOrig) * 6.4); R = mix(7, 46, sstep(T_OUT - 0.2, T_OUT + 4.6, tau)); if (tau < T_OUT - 0.2) R = 46; rt = sstep(T_OUT + 2.9, T_OUT + 5.4, tau);
+    const rk = clamp((tau - (T_OUT - 0.2)) / 4.2, 0, 1); ring.material.opacity = rk > 0 && rk < 1 ? (1 - rk) * 0.85 : 0; ring.scale.setScalar(mix(4, 52, rk)); ring.position.set(cp.x, cp.y + 0.09, cp.z);
+    const T_END = SHOW_LEN - 4.6, ending = tau > T_END; $('fade').style.opacity = ending || tau < T_IN ? 1 : 0; if (ending !== endNow && (ending || tau > 0.02)) { endNow = ending; $('th').textContent = ending ? 'Một video. Một con phố.' : 'Reality View'; $('tp').textContent = ending ? 'Bước kế tiếp: ba camera · nhiều tuyến phố · sắc nét hơn' : 'Hoàng Hoa Thám · Hà Nội · dựng lại từ một video'; }
+    $('title').classList.toggle('on', (tau < T_IN - 0.15 && tau > 0.02) || (tau > T_END + 0.7 && tau < SHOW_LEN - 0.5)); $('pip').style.opacity = tau < T_IN - 0.1 || ending ? 0 : 1; for (const id of ['dash', 'mini', 'chap', 'tagv', 'fps']) $(id).style.opacity = ending ? 0 : 1; shotIdx = i; $('tagv').textContent = kOrig > 0.5 ? 'Dựng lại · đúng góc camera gốc' : 'Camera ảo' + ($('bt2').getAttribute('aria-pressed') === 'true' ? ' · giao thông mô phỏng' : '');
+  } else { if (!hold) tPath += dt * RATE; if (tPath > LEN - 4) tPath = 3; t = tPath; const cp = posAt(t); cp.y = groundY(t); const ek = 1 - Math.exp(-dt * 7); drive.yaw += (drive.ty - drive.yaw) * ek; drive.h += (drive.th - drive.h) * ek; drive.dist += (drive.td - drive.dist) * ek;
+    const hd = heading(t), hv = heading(t).applyAxisAngle(UPY, drive.yaw), up01 = sstep(3.5, 9, drive.h);
+    // quỹ đạo quanh xe: kéo ngang xoay đủ 360°, kéo dọc đổi độ cao từ sát đường tới nhìn từ trên xuống; càng lên cao camera càng nhìn thẳng vào xe
+    const af = clamp(1.15 / camera.aspect, 1, 1.8), p = cp.clone().addScaledVector(hv, -drive.dist * af); p.y = cp.y + drive.h * (1 + 0.3 * (af - 1)); mm.lookAt(p, cp.clone().addScaledVector(hd, 5 * Math.max(Math.cos(drive.yaw), 0) * (1 - up01)).setY(cp.y + 1.05), UPY); hiK = up01; walls.visible = wallsUser && hiK > 0.1;   /* ở tầm đường, khối nhà dựng bù làm giảm độ giống video (đã đo) nên chỉ hiện khi camera lên cao */ cam = { p, q: new THREE.Quaternion().setFromRotationMatrix(mm) };
+    ring.material.opacity = 0; $('fade').style.opacity = 0; $('pip').style.opacity = 1; $('tagv').textContent = 'Camera ảo · tự lái' + ($('bt2').getAttribute('aria-pressed') === 'true' ? ' · giao thông mô phỏng' : ''); }
+  const cp = posAt(t); cp.y = groundY(t); const hd = heading(t);
+  camera.position.copy(cam.p); camera.quaternion.copy(cam.q); setProj(kOrig, fov); lensShift((1 - kOrig) * (mode === 'drive' ? 1 - hiK : 1));
+  // xe: bám đường, nghiêng nhẹ khi vào cua, bánh quay theo tốc độ, đèn phanh sáng khi giảm tốc
+  const spd = speedAt(t) * RATE, acc = (spd - prevSpd) / Math.max(dt, 1e-3); prevSpd = mix(prevSpd, spd, 0.2); brake = mix(brake, acc < -0.25 ? 1 : 0, 0.08);
+  const turn = prevHd ? Math.asin(clamp(prevHd.x * hd.z - prevHd.z * hd.x, -1, 1)) / Math.max(dt, 1e-3) : 0; prevHd = hd.clone(); roll = mix(roll, clamp(turn * 0.35, -0.035, 0.035), 0.05);
+  car.position.copy(cp); car.rotation.set(0, Math.atan2(-hd.x, -hd.z), roll, 'YXZ'); car.position.y = cp.y + Math.sin(now * 0.006) * 0.004; car.visible = carA > 0.02; car.scale.setScalar(mix(0.92, 1, carA) / SCALE);
+  wheelAng -= spd * dt / 0.345; for (const w of wheels) w.rotation.x = wheelAng; tailMat.emissiveIntensity = 1.5 + brake * 3.5; glow.material.opacity = 0.1 + brake * 0.4;
+  { const lead = mode === 'show' ? 12 * sstep(T_OUT + 1, T_OUT + 5, tau) : 12, bc = posAt(t + lead / Math.max(speedAt(t), 2)); bubble.position.set(bc.x, cp.y + 1.2, bc.z); } bubble.radius = R + (R > 40 ? 10 : 0) + (mode === 'drive' ? 44 * hiK : 0); { const hk = mode === 'drive' ? hiK : 0; topBox.position.set(cp.x, cp.y + mix(140, 5.0, sstep(0.05, 0.9, hk)) + 40, cp.z); topBox.updateMatrixWorld(true); } scene.fog.near = 44 + 60 * (mode === 'drive' ? hiK : 0); scene.fog.far = 108 + 110 * (mode === 'drive' ? hiK : 0); bubble.updateMatrixWorld(true); sky.position.copy(camera.position); gnd.position.set(cp.x, cp.y - 0.35, cp.z); gndU.car.value.copy(bubble.position); gndU.R.value = bubble.radius; if (roadU) { roadU.car.value.copy(bubble.position); roadU.R.value = bubble.radius; } updTraffic(dt, t, cp, carA);
+  updRoute(t); route.material.uniforms.t.value = now * 0.001; route.material.uniforms.a.value = rt * (mode === 'show' ? 1 : 1);
+  const big = mode === 'show' && tau < T_OUT - 0.3; $('pip').classList.toggle('big', big); drawPip(t, big || $('pip').offsetWidth > 300); drawMini(t, cp, hd); $('spd').textContent = Math.round(spd * 3.6);
+  const dj = (188 / FPS - t) * speedAt(t); $('nx').textContent = dj > 8 ? `Phố Vĩnh Phúc · ${Math.round(dj / 5) * 5} m` : dj > -12 ? 'Ngã ba Phố Vĩnh Phúc' : 'Hướng Ba Đình';
+  // quầng nắng: bám theo vị trí mặt trời trên màn hình
+  sv.copy(camera.position).addScaledVector(sunW, 500).project(camera); const so = sv.z < 1 ? clamp(1.25 - Math.max(Math.abs(sv.x), Math.abs(sv.y)) * 0.6, 0, 1) : 0, se = $('sun'); se.style.opacity = so * 0.9 * (mode === 'drive' ? 1 - hiK : 1); se.style.left = (sv.x * 0.5 + 0.5) * 100 + '%'; se.style.top = (-sv.y * 0.5 + 0.5) * 100 + '%';
+  if (CMP !== null) {   // chế độ đo: camera ảo đứng đúng vị trí và ống kính của camera thật ở khung CMP, tắt mọi thứ không thuộc cảnh (xe, giao thông, vệt dẫn, giao diện)
+    const i = clamp(CMP | 0, 0, P.length - 1); camera.position.copy(P[i]); mm.lookAt(P[i], P[i].clone().add(FW[i]), UP[i]); camera.quaternion.setFromRotationMatrix(mm); setProj(1, 56);
+    car.visible = false; traffic.visible = false; route.visible = false; ring.material.opacity = 0; walls.visible = Q.get('w') !== '0'; topBox.position.set(0, 900, 0); topBox.updateMatrixWorld(true); sky.position.copy(camera.position);
+    scene.traverse(o => { if (o.isMesh && o.material.uniforms && o.material.uniforms.R && o.material.uniforms.map) o.visible = Q.get('road') !== '0'; });
+    const cc = posAt(i / FPS + 2.2); bubble.position.set(cc.x, P[i].y, cc.z); bubble.radius = Q.get('haze') === '0' ? 1e4 : 56; bubble.updateMatrixWorld(true); gndU.car.value.copy(bubble.position); gndU.R.value = bubble.radius; if (roadU) { roadU.car.value.copy(bubble.position); roadU.R.value = bubble.radius; }
+    if (Q.get('haze') === '0') { scene.fog.near = 1e4; scene.fog.far = 2e4; }
+    if (Q.get('bg') === '0') { scene.background = new THREE.Color(0); sky.visible = false; gnd.visible = false; }
+    if (Q.get('idm') === '1') { /* phép thử: để cảnh ở hệ gốc (ma trận đơn vị), đưa camera về hệ đó */ const M4 = new THREE.Matrix4().set(...A.M.flat()), Mi = M4.clone().invert(); splat.matrix.identity(); splat.matrixWorld.identity(); edit.visible = false; editTop.visible = false;
+      camera.updateMatrix(); camera.matrixAutoUpdate = false; camera.matrix.premultiply(Mi); camera.matrixWorld.copy(camera.matrix); camera.matrixWorldInverse.copy(camera.matrix).invert(); camera.matrixWorldAutoUpdate = false; } }
+  renderer.render(scene, camera); }
+let last = performance.now(), fa = 0, fn = 0;
+renderer.setAnimationLoop(now => { const dt = Math.min(0.1, (now - last) / 1000); last = now; frame(dt, now); fa += dt; fn++; if (fa > 0.6) { $('fps').textContent = Math.round(fn / fa) + ' khung/giây'; fa = 0; fn = 0; } });
+if (Q.get('sharp') === '0') canvas.style.filter = 'contrast(1.09) saturate(1.14)';
+if (Q.get('ui') === '0') for (const e of document.querySelectorAll('.g,#cap,#eye,#chap,#stats,#tagv,#fps,#hint')) e.hidden = true;
+setMode(mode); if (Q.get('tau')) tau = +Q.get('tau'); $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 900);
+window.__rv = { set cmp(v) { CMP = v; },  set tau(v) { tau = v; }, get tau() { return tau; }, setMode, drive, bubble, edit }; window.__ready = true;
+</script>

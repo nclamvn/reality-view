@@ -1,0 +1,7 @@
+__pycache__/
+*.ply
+*.pkl
+*.npy
+dataset/
+frames/
+.DS_Store

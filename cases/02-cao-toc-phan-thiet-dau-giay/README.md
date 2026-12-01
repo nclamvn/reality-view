@@ -1,0 +1,82 @@
+# Ca 02 · Cao tốc Phan Thiết – Dầu Giây
+
+2 km cao tốc (đoạn Xuân Quế, Đồng Nai) dựng lại từ **một video 66 giây** quay qua kính lái. Kết quả là một trang web chạy trên trình duyệt, gồm:
+- cảnh 3D Gaussian Splatting;
+- mặt đường và dải phân cách là lưới đo được, vân lấy từ video;
+- xe thật phát lại đúng làn, đúng lúc;
+- camera ảo bám đuôi, xoay và zoom được;
+- chế độ **Trên dưới**: video gốc ở trên để so sánh.
+
+| Chỉ số | Giá trị |
+|---|---|
+| Độ giống với video (PSNR / SSIM, 5 khung) | 16,91 dB / 0,750; mặt đường 21,99 dB |
+| Khung hình | 8,3 ms (p95 9,0) trên M1 Max, Chrome, 3338×1792 điểm ảnh |
+| Splat sau lọc | 460.814 (spz 9 MB) |
+| Neo bản đồ | OpenStreetMap, sai số góc 0,77°, quỹ đạo lệch tuyến 2,66 m, tốc độ suy ra 109 km/h |
+
+## Chạy trang xem
+
+```bash
+npm install            # playwright, chỉ cần cho đo và kiểm thử
+make serve             # http://localhost:8767/
+```
+
+`viewer/` là trang sẵn sàng đăng: không cần build. `tools/serve.js` bọc khung HTML và hỗ trợ tua video.
+
+Tham số trang:
+
+| Tham số | Tác dụng |
+|---|---|
+| `?m=drive&hold=1&t=20` | Tự lái, dừng ở giây 20 |
+| `?split=1` | Bật bố cục Trên dưới |
+| `?cmp=200` | Camera đúng tư thế camera thật ở khung 200 |
+| `?foff=9&ths=0.78` | Khoảng lùi và chiều cao rừng sinh bù |
+| `?aa=1` | Bật MSAA |
+| `?pr=1` | Khoá tỉ lệ điểm ảnh |
+| `?gov=0` | Tắt bộ điều tốc |
+| `?post=0` | Tắt hậu kỳ |
+| `?nosplat=1` | Ẩn cảnh splat |
+
+Bấm vào cảnh rồi nhấn phím **B** để ra bảng hiệu năng trên máy đang mở.
+
+## Chạy dây chuyền
+
+```bash
+pip install -r requirements.txt
+make frames VIDEO=input/recording.mov    # 01 tách khung
+make masks sfm align                     # 02–04 mặt nạ, SfM, neo OSM (+ cổng tốc độ)
+make train                               # 11 Brush, cần GPU (~35 phút trên M1 Max)
+make vehicles                            # 14–15 xe thật
+make post                                # 04–16 mọi bước còn lại (~3 phút), chạy lại bao nhiêu lần cũng được
+make test                                # bộ điều tốc (9 máy giả lập) + đi qua mọi chế độ của trang
+make measure V=v_moi                     # đo độ giống + cổng PSNR
+```
+
+Kiểm chứng tái lập: chạy `make post` trên dữ liệu trung gian của POC cho ra `scene.wasm`, `align.json`, `forest.json`, `vehicles.json`, `road.json`, `barrier.json` và 32 ô ảnh **trùng từng byte** với bản đã đăng.
+
+| Bước | Tệp | Việc |
+|---|---|---|
+| 01 | `01_frames.sh` | 6 khung/giây, cắt giao diện trình phát, 1600×900 |
+| 02 | `02_masks.py` | Mặt nạ tĩnh (taplo, logo) và động (YOLO11m-seg che mọi xe) |
+| 03 | `03_sfm.py` | pycolmap, OPENCV, ghép cặp tuần tự; chọn mô hình lớn nhất |
+| 04 | `04a_osm_route.py`, `04b_align.py` | Tuyến OSM; tỉ lệ mét từ khớp hồ sơ góc quay; trục lên từ mặt phẳng quỹ đạo |
+| 05–08 | `05_road_mosaic.py` … `08_road_clean.py` | Ảnh ghép mặt đường, lòng đường, mép nhựa/cỏ, xoá cỏ lem, vạch đứt sắc |
+| 09 | `09_barrier.py` | Dải phân cách mặt cắt F, cao 1,3 m, vân nướng từ 6 khung |
+| 10 | `10_forest_edge.py` | Bìa rừng và chiều cao tán từ đám mây điểm |
+| 11 | `11_train_splat.sh` | Brush 12.000 bước |
+| 12–13 | `12_filter_splats.py`, `13_to_spz.js` | Lọc splat theo mét (9 lớp bỏ), nén spz |
+| 14–15 | `14_track.py`, `15_vehicles.py` | YOLO + ByteTrack; chiếu tia xuống mặt đường; `s = b + v·t` |
+| 16 | `16_tiles.py` | Ô ảnh 125 m (≤ 4096 điểm ảnh) |
+| 17 | `17_video.sh` | Video gốc cho Trên dưới (≤ 15 MB, không vào git) |
+| cổng | `gates.py` | `align`, `scores`, `sizes` |
+
+## Video so sánh
+
+Video gốc thuộc người quay, nên không có trong kho. Khi có tệp ghi màn hình, chạy `make video VIDEO=…`. Lệnh này ghi `viewer/real.mp4` và đặt `viewer/media.json` thành `{"video": "real.mp4"}`.
+
+Khi chưa có video, chế độ Trên dưới dùng các tờ khung hình nhỏ có sẵn (`src_*.jpg`, 6 khung/giây).
+
+## Nguồn
+
+- **Đầu vào:** bản ghi màn hình một video YouTube quay cao tốc Phan Thiết – Dầu Giây. Chỉ dùng cho nghiên cứu.
+- **Tài sản:** Ferrari 458 Italia (vicent091036, ví dụ three.js), Car Concept (Eric Chadwick / Khronos, CC BY 4.0), ez-tree (Daniel Greenheck, MIT), Spark (World Labs, MIT), three.js r180 (MIT), OpenStreetMap (ODbL).

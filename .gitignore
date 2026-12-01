@@ -1,7 +1,15 @@
 __pycache__/
+node_modules/
+.DS_Store
 *.ply
 *.pkl
 *.npy
+# dữ liệu trung gian của dây chuyền (khung hình, mặt nạ, SfM, splat, ảnh đo): dựng lại bằng make
+cases/*/work/*
+!cases/*/work/osm/
+cases/*/work/osm/map.osm
+# video gốc thuộc người quay
+cases/*/viewer/real.mp4
+cases/*/input/
 dataset/
 frames/
-.DS_Store

@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phương pháp Reality View</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Bố cục: một cột đọc 70ch, hình rộng tràn tới 1180px; mỗi hình một luận điểm. Bảng màu theo nhận diện Anthropic: ngà, đá phiến, đất nung, ô liu, xanh trời */
+:root{
+  --bg:#FAF9F5; --surface:#F0EEE6; --card:#FFFFFF; --fg:#141413; --muted:#5E5D59; --faint:#8A877F; --line:#D8D4C8;
+  --clay:#C96442; --clay-soft:#F3DDD3; --olive:#5E7A3E; --olive-soft:#E3EAD6; --sky:#3F78B0; --sky-soft:#DCE8F3; --slate:#3D3D3A;
+  --serif:"Source Serif 4","Tiempos Text",Georgia,serif; --sans:Inter,"Styrene A",system-ui,-apple-system,sans-serif; --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#1C1B19; --surface:#262522; --card:#2C2B28; --fg:#F0EEE6; --muted:#B4B1A8; --faint:#8E8B83; --line:#45433E;
+  --clay:#E08566; --clay-soft:#4A2E24; --olive:#9DB67D; --olive-soft:#2F3826; --sky:#86B4E0; --sky-soft:#22313F; --slate:#D6D3CA; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#1C1B19; --surface:#262522; --card:#2C2B28; --fg:#F0EEE6; --muted:#B4B1A8; --faint:#8E8B83; --line:#45433E;
+  --clay:#E08566; --clay-soft:#4A2E24; --olive:#9DB67D; --olive-soft:#2F3826; --sky:#86B4E0; --sky-soft:#22313F; --slate:#D6D3CA; color-scheme:dark}
+html{background:var(--bg)}
+body{background:var(--bg);color:var(--fg);font:400 16px/1.65 var(--sans);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}
+.wrap{max-width:1180px;margin:0 auto}
+.col{max-width:70ch}
+header{padding-block:56px 28px;border-bottom:1px solid var(--line)}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--clay)}
+h1{font:600 clamp(34px,5vw,56px)/1.05 var(--serif);letter-spacing:-.015em;margin:14px 0 16px;text-wrap:balance}
+h2{font:600 clamp(24px,3vw,32px)/1.15 var(--serif);letter-spacing:-.01em;margin:0 0 10px;text-wrap:balance}
+h3{font:600 15px/1.3 var(--sans);margin:0 0 4px}
+.lede{font:400 clamp(17px,1.6vw,20px)/1.55 var(--serif);color:var(--muted);margin:0}
+p{margin:0 0 12px}
+.muted{color:var(--muted)}
+section{padding-block:48px 8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:28px}
+.stat{background:var(--card);padding:16px 18px;min-width:0}
+.stat b{display:block;font:600 26px/1.1 var(--serif);font-variant-numeric:tabular-nums}
+.stat span{display:block;margin-top:6px;font-size:13px;color:var(--muted);line-height:1.4}
+.stat i{font-style:normal;color:var(--faint)}
+figure{margin:20px 0 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 18px 14px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+figure svg{display:block;width:100%;height:auto}
+.scroll svg{min-width:880px}
+figcaption{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;line-height:1.55;color:var(--muted);max-width:90ch}
+figcaption b{color:var(--fg);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 10px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:18px;height:12px;border-radius:3px;border:1.5px solid}
+.sw.real{background:var(--olive-soft);border-color:var(--olive)}
+.sw.geo{background:var(--sky-soft);border-color:var(--sky)}
+.sw.syn{background:transparent;border-color:var(--clay);border-style:dashed}
+.sw.loop{background:var(--clay);border-color:var(--clay)}
+.sw.base{background:var(--surface);border-color:var(--line)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-width:0}
+.card p{font-size:14.5px;color:var(--muted);margin:0}
+.k{font:500 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin-bottom:8px;display:block}
+ol.rules{margin:16px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px 28px}
+ol.rules li{display:grid;grid-template-columns:28px 1fr;gap:6px;font-size:15px;min-width:0}
+ol.rules li em{font:500 13px/1.6 var(--mono);color:var(--clay);font-style:normal}
+footer{padding-block:40px 56px;color:var(--faint);font-size:13px;border-top:1px solid var(--line);margin-top:48px}
+code{font:400 .88em var(--mono);background:var(--surface);padding:1px 5px;border-radius:4px}
+/* phần tử SVG lấy màu từ cùng bộ token */
+.t{fill:var(--fg);font:500 13px var(--sans)}
+.ts{fill:var(--muted);font:400 11.5px var(--sans)}
+.tm{fill:var(--muted);font:400 10.5px var(--mono)}
+.tn{fill:var(--faint);font:500 10.5px var(--mono);letter-spacing:.06em}
+.tc{fill:var(--clay);font:600 11.5px var(--sans)}
+.b-base{fill:var(--surface);stroke:var(--line);stroke-width:1.2}
+.b-real{fill:var(--olive-soft);stroke:var(--olive);stroke-width:1.5}
+.b-geo{fill:var(--sky-soft);stroke:var(--sky);stroke-width:1.5}
+.b-syn{fill:var(--card);stroke:var(--clay);stroke-width:1.5;stroke-dasharray:5 4}
+.b-loop{fill:var(--clay-soft);stroke:var(--clay);stroke-width:1.8}
+.b-card{fill:var(--card);stroke:var(--line);stroke-width:1.2}
+.zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:3 4}
+.a{fill:none;stroke:var(--slate);stroke-width:1.4}
+.a-c{fill:none;stroke:var(--clay);stroke-width:2}
+.a-o{fill:none;stroke:var(--olive);stroke-width:1.4}
+.hd{fill:var(--slate)} .hd-c{fill:var(--clay)} .hd-o{fill:var(--olive)}
+.ground{stroke:var(--fg);stroke-width:1.4}
+.asph{fill:var(--slate);opacity:.82}
+.grass{fill:var(--olive);opacity:.35}
+.veg{fill:var(--olive);opacity:.8}
+.trunk{stroke:var(--clay);stroke-width:2}
+.crown{fill:none;stroke:var(--clay);stroke-width:1.5;stroke-dasharray:4 3}
+.wallb{fill:var(--slate);opacity:.55}
+.ray{stroke:var(--sky);stroke-width:1.3;stroke-dasharray:6 4;fill:none}
+.gridl{stroke:var(--line);stroke-width:1}
+.dot-a{fill:var(--clay)} .dot-b{fill:var(--olive)}
+.ln-a{fill:none;stroke:var(--clay);stroke-width:2.2} .ln-b{fill:none;stroke:var(--olive);stroke-width:2.2}
+@media (prefers-reduced-motion:no-preference){.flow{stroke-dasharray:6 6;animation:fl 1.6s linear infinite}@keyframes fl{to{stroke-dashoffset:-24}}}
+@media (max-width:560px){header{padding-block:36px 22px}section{padding-block:36px 4px}figure{padding:12px 12px 10px}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+<header>
+  <div class="col">
+    <div class="eyebrow">Phương pháp · phiên bản 1.0 · tháng 12/2026</div>
+    <h1>Phương pháp Reality View</h1>
+    <p class="lede">Dựng lại một đoạn đường thật thành không gian 3D đi lại được trên trình duyệt, từ duy nhất một video camera hành trình, rồi chứng minh độ giống bằng số đo thay vì bằng mắt.</p>
+  </div>
+  <div class="stats" role="list">
+    <div class="stat" role="listitem"><b>1 video</b><span>66 giây, quay qua kính lái; không thông số ống kính, không GPS</span></div>
+    <div class="stat" role="listitem"><b>2 000 m</b><span>cao tốc Phan Thiết – Dầu Giây, neo vào OpenStreetMap, sai số góc 0,77°</span></div>
+    <div class="stat" role="listitem"><b>12,97 → 16,91 dB</b><span>PSNR so với video ở đúng tư thế camera <i>(SSIM 0,686 → 0,750)</i></span></div>
+    <div class="stat" role="listitem"><b>8,3 ms</b><span>mỗi khung hình trên M1 Max, 3338×1792 điểm ảnh <i>(trước 11,6 ms)</i></span></div>
+  </div>
+</header>
+
+<section>
+  <div class="col">
+    <h2>Toàn cảnh: mười tầng, một vòng đo</h2>
+    <p class="muted">Dữ liệu chảy từ trái sang phải. Ba nhánh giữa chạy song song sau khi cảnh đã được neo về mét. Vòng đo bên phải là thứ làm nên phương pháp: mỗi thay đổi đều được chụp lại ở đúng tư thế camera thật và so với khung video gốc trước khi được giữ.</p>
+  </div>
+  <figure>
+    <div class="legend" aria-hidden="true">
+      <span><i class="sw real"></i>đo từ video</span>
+      <span><i class="sw geo"></i>neo vào bản đồ thật</span>
+      <span><i class="sw syn"></i>sinh bù, tắt được</span>
+      <span><i class="sw loop"></i>vòng đo và cổng kiểm</span>
+      <span><i class="sw base"></i>hạ tầng</span>
+    </div>
+    <div class="scroll">
+    <svg viewBox="0 0 1280 600" role="img" aria-label="Sơ đồ khối mười tầng: video qua khung hình và mặt nạ, SfM, neo OpenStreetMap, rẽ ba nhánh splat, lớp hình học đo được và xe thật, cùng sinh bù hội tụ vào trình xem; vòng đo so ảnh dựng với khung gốc rồi quét tham số ngược lại trước khi đăng.">
+      <defs>
+        <marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="hd"/></marker>
+        <marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="hd-c"/></marker>
+        <marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="hd-o"/></marker>
+      </defs>
+      <!-- vùng chạy -->
+      <rect class="zone" x="160" y="14" width="788" height="566" rx="12"/>
+      <text class="tn" x="176" y="34">XỬ LÝ NGOẠI TUYẾN · PYTHON (MÁY CHỦ) + BRUSH (MAC)</text>
+      <rect class="zone" x="962" y="14" width="306" height="566" rx="12"/>
+      <text class="tn" x="978" y="34">TRÌNH DUYỆT · THỜI GIAN THỰC</text>
+
+      <!-- video -->
+      <rect class="b-real" x="20" y="250" width="118" height="76" rx="10"/>
+      <text class="t" x="79" y="282" text-anchor="middle">Video gốc</text>
+      <text class="ts" x="79" y="300" text-anchor="middle">kính lái · 66 s</text>
+
+      <!-- 1 -->
+      <rect class="b-real" x="182" y="250" width="150" height="76" rx="10"/>
+      <text class="tn" x="196" y="270">01</text>
+      <text class="t" x="196" y="290">Khung &amp; mặt nạ</text>
+      <text class="ts" x="196" y="308">6 khung/s · YOLO11-seg</text>
+      <!-- 2 -->
+      <rect class="b-real" x="372" y="250" width="150" height="76" rx="10"/>
+      <text class="tn" x="386" y="270">02</text>
+      <text class="t" x="386" y="290">Hình học camera</text>
+      <text class="ts" x="386" y="308">SfM · mô hình OPENCV</text>
+      <!-- OSM -->
+      <rect class="b-geo" x="562" y="96" width="150" height="62" rx="10"/>
+      <text class="t" x="637" y="122" text-anchor="middle">OpenStreetMap</text>
+      <text class="ts" x="637" y="140" text-anchor="middle">hình học tuyến</text>
+      <!-- 3 -->
+      <rect class="b-geo" x="562" y="250" width="150" height="76" rx="10"/>
+      <text class="tn" x="576" y="270">03</text>
+      <text class="t" x="576" y="290">Neo về mét</text>
+      <text class="ts" x="576" y="308">khớp hồ sơ góc quay</text>
+
+      <!-- 4 5 6 -->
+      <rect class="b-real" x="764" y="80" width="168" height="84" rx="10"/>
+      <text class="tn" x="778" y="100">04 · MAC · ĐƯỜNG GĂNG</text>
+      <text class="t" x="778" y="120">Cảnh splat</text>
+      <text class="ts" x="778" y="138">Brush 12 000 bước</text>
+      <text class="ts" x="778" y="154">lọc theo mét → 460 k</text>
+
+      <rect class="b-real" x="764" y="246" width="168" height="84" rx="10"/>
+      <text class="tn" x="778" y="266">05</text>
+      <text class="t" x="778" y="286">Hình học đo được</text>
+      <text class="ts" x="778" y="304">đường · dải phân cách</text>
+      <text class="ts" x="778" y="320">mép cỏ · bìa rừng</text>
+
+      <rect class="b-real" x="764" y="412" width="168" height="84" rx="10"/>
+      <text class="tn" x="778" y="432">06</text>
+      <text class="t" x="778" y="452">Xe thật</text>
+      <text class="ts" x="778" y="470">bám vết · chiếu 3D</text>
+      <text class="ts" x="778" y="486">không sinh thêm xe</text>
+
+      <!-- 7 sinh bù -->
+      <rect class="b-syn" x="986" y="54" width="258" height="58" rx="10"/>
+      <text class="tn" x="1000" y="74">07</text>
+      <text class="t" x="1000" y="94">Sinh bù: rừng sau bìa, mô hình xe</text>
+
+      <!-- 8 trình xem -->
+      <rect class="b-base" x="986" y="150" width="258" height="230" rx="12"/>
+      <text class="tn" x="1000" y="172">08</text>
+      <text class="t" x="1000" y="192">Trình xem web</text>
+      <rect class="b-card" x="1000" y="206" width="230" height="30" rx="7"/><text class="ts" x="1012" y="225">Spark: splat + quả cầu thực tại</text>
+      <rect class="b-card" x="1000" y="242" width="230" height="30" rx="7"/><text class="ts" x="1012" y="261">three.js: lưới đo được, xe GLB</text>
+      <rect class="b-card" x="1000" y="278" width="230" height="30" rx="7"/><text class="ts" x="1012" y="297">Hậu kỳ một lượt · điều tốc</text>
+      <rect class="b-card" x="1000" y="314" width="230" height="30" rx="7"/><text class="ts" x="1012" y="333">Tự lái · Trên cao · Trên dưới</text>
+      <text class="tm" x="1000" y="366">120 khung/s · GPU 5,5 ms</text>
+
+      <!-- 9 đo -->
+      <rect class="b-loop" x="986" y="418" width="160" height="84" rx="10"/>
+      <text class="tn" x="1000" y="438">09</text>
+      <text class="t" x="1000" y="458">Vòng đo</text>
+      <text class="ts" x="1000" y="476">PSNR · SSIM · cạnh</text>
+      <text class="ts" x="1000" y="492">theo vùng, bỏ xe</text>
+      <!-- 10 -->
+      <rect class="b-base" x="1162" y="418" width="82" height="84" rx="10"/>
+      <text class="tn" x="1174" y="438">10</text>
+      <text class="t" x="1174" y="458">Đăng</text>
+      <text class="ts" x="1174" y="476">≤ 15 MB</text>
+      <text class="ts" x="1174" y="492">/tệp</text>
+
+      <!-- mũi tên chính -->
+      <path class="a" d="M138 288H180" marker-end="url(#m1)"/>
+      <path class="a" d="M332 288H370" marker-end="url(#m1)"/>
+      <text class="tm" x="351" y="244" text-anchor="middle">400 khung</text>
+      <path class="a" d="M522 288H560" marker-end="url(#m1)"/>
+      <text class="tm" x="541" y="244" text-anchor="middle">tư thế</text>
+      <path class="a" d="M637 158V248" marker-end="url(#m1)"/>
+      <text class="tm" x="645" y="208">tuyến 2 000 m</text>
+      <!-- rẽ nhánh từ 3 -->
+      <path class="a" d="M712 280C738 280 738 122 762 122" marker-end="url(#m1)"/>
+      <path class="a" d="M712 288H762" marker-end="url(#m1)"/>
+      <path class="a" d="M712 296C738 296 738 454 762 454" marker-end="url(#m1)"/>
+      
+      <!-- khung → xe -->
+      <path class="a-o" d="M257 326V548H700C740 548 740 480 762 476" marker-end="url(#m3)"/>
+      <text class="tm" x="470" y="540" text-anchor="middle">khung + mặt nạ → nhận dạng, bám vết</text>
+      <!-- vào trình xem -->
+      <path class="a" d="M932 122C960 122 960 200 984 206" marker-end="url(#m1)"/>
+      <text class="tm" x="778" y="180">→ scene.spz</text>
+      <path class="a" d="M932 288C958 288 958 258 984 257" marker-end="url(#m1)"/>
+      <text class="tm" x="778" y="346">→ ô ảnh + json</text>
+      <path class="a" d="M932 454C962 454 962 300 984 300" marker-end="url(#m1)"/>
+      <text class="tm" x="778" y="512">→ vehicles.json</text>
+      <path class="a" d="M1115 112V148" marker-end="url(#m1)"/>
+      <text class="tm" x="1123" y="134">+9 m sau bìa</text>
+      <!-- trình xem → đo -->
+      <path class="a" d="M1066 380V416" marker-end="url(#m1)"/>
+      <text class="tm" x="1074" y="402">ảnh ở 5 tư thế</text>
+      <!-- video → đo (khung gốc) -->
+      <path class="a-c" d="M79 326V570H1066V504" marker-end="url(#m2)"/>
+      <text class="tc" x="560" y="564" text-anchor="middle">khung gốc làm thước đo</text>
+      <!-- vòng phản hồi -->
+      <path class="a-c flow" d="M986 492H950V372H904V334" marker-end="url(#m2)"/>
+      <text class="tc" x="942" y="390" text-anchor="end">↺ quét tham số,</text>
+      <text class="tc" x="942" y="404" text-anchor="end">giữ bản tốt nhất</text>
+      <path class="a-c" d="M1146 460H1160" marker-end="url(#m2)"/>
+    </svg>
+    </div>
+    <figcaption><b>Cơ chế chính là vòng màu đất nung.</b> Trình xem đặt camera ảo đúng tư thế camera thật ở 5 khung, chụp lại, so với chính khung video. Tham số của lớp đo được (độ sáng mặt đường, màu trời) và lớp sinh bù (khoảng lùi rừng, chiều cao cây) chỉ được giữ khi chỉ số tăng. Nhánh splat chạy trên Mac và chiếm phần lớn thời gian dựng, nên là đường găng.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <div class="col">
+    <h2>Mặt cắt ngang: ai đứng trước ai</h2>
+    <p class="muted">Ba loại dữ liệu cùng có mặt trong một khung hình. Quy tắc đặt chỗ quyết định độ giống: vật cứng là lưới đo được, vật hữu cơ là splat từ video, phần camera chưa từng thấy mới được sinh bù, và luôn đứng sau.</p>
+  </div>
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 1180 330" role="img" aria-label="Mặt cắt ngang cao tốc: chiều đi ngược bên trái, dải phân cách bê tông cao 1,3 m tại -6,3 m, hai làn và vai đường đến mép cỏ +9,05 m, lớp cây dựng từ video ở bìa rừng, rừng sinh bù bắt đầu sau bìa 9 m và vách tối ở cuối; tia nhìn từ camera cho thấy rừng thật che rừng sinh bù.">
+      <defs><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="hd"/></marker></defs>
+      <!-- trục: x = 300 + lat*12 ; y mặt đường = 250 ; 1 m cao = 9 px -->
+      <line class="ground" x1="20" y1="250" x2="1160" y2="250"/>
+      <!-- chiều ngược -->
+      <rect class="asph" x="117" y="250" width="100" height="10"/>
+      <text class="ts" x="167" y="280" text-anchor="middle">chiều ngược</text>
+      <text class="tm" x="167" y="296" text-anchor="middle">lưới tổng hợp</text>
+      <!-- rừng thật bên trái -->
+      <path class="veg" d="M20 250V160C34 140 56 146 66 158C78 136 100 142 106 160V250Z"/>
+      <!-- dải phân cách: lat -6.3 => x 224, cao 1.3 m => 12 px (phóng 3× cho dễ thấy: 36px) -->
+      <path class="b-geo" d="M222 250L226 214H236L240 250Z"/>
+      <text class="t" x="231" y="200" text-anchor="middle">Dải phân cách</text>
+      <text class="tm" x="231" y="186" text-anchor="middle">−6,3 m · cao 1,3 m · mặt cắt F</text>
+      <!-- làn mình -->
+      <rect class="asph" x="240" y="250" width="408" height="10"/>
+      <line x1="273" y1="255" x2="292" y2="255" style="stroke:var(--bg)" stroke-width="2"/>
+      <text class="tm" x="282" y="280" text-anchor="middle">vạch −2,28</text>
+      <!-- camera lat 0 => x 300, cao 1.45 => 13px (phóng 3×) -->
+      <rect x="292" y="232" width="16" height="12" rx="2" class="b-card"/>
+      <circle cx="300" cy="238" r="3" class="hd"/>
+      <text class="ts" x="300" y="222" text-anchor="middle">camera</text>
+      <text class="ts" x="444" y="280" text-anchor="middle">lưới đường · vân nướng từ video</text>
+      <!-- mép cỏ hi 9.05 => x 409 ; vai rộng: dùng thang nén sau mép -->
+      <line x1="648" y1="244" x2="648" y2="262" stroke="var(--clay)" stroke-width="2"/>
+      <text class="tc" x="648" y="300" text-anchor="middle">mép nhựa đo được +9,05 m</text>
+      <rect class="grass" x="648" y="244" width="512" height="6"/>
+      <!-- lớp cây từ video: bìa e ≈ 12,7 m -->
+      <path class="veg" d="M700 250V150C712 124 740 128 748 146C760 118 790 122 798 144C812 126 836 134 838 156V250Z"/>
+      <text class="t" x="768" y="112" text-anchor="middle">Rừng thật · splat</text>
+      <text class="tm" x="768" y="98" text-anchor="middle">bìa đo trên đám mây điểm</text>
+      <!-- rừng sinh bù: lùi 9 m -->
+      <g>
+        <line class="trunk" x1="880" y1="250" x2="880" y2="150"/><circle class="crown" cx="880" cy="128" r="28"/>
+        <line class="trunk" x1="930" y1="250" x2="930" y2="146"/><circle class="crown" cx="930" cy="122" r="30"/>
+        <line class="trunk" x1="980" y1="250" x2="980" y2="152"/><circle class="crown" cx="980" cy="130" r="27"/>
+        <line class="trunk" x1="1030" y1="250" x2="1030" y2="148"/><circle class="crown" cx="1030" cy="124" r="29"/>
+        <line class="trunk" x1="1080" y1="250" x2="1080" y2="150"/><circle class="crown" cx="1080" cy="128" r="28"/>
+      </g>
+      <rect class="wallb" x="1118" y="172" width="10" height="78"/>
+      <text class="tc" x="980" y="72" text-anchor="middle">Rừng sinh bù · bắt đầu sau bìa 9 m</text>
+      <text class="tm" x="980" y="58" text-anchor="middle">10 hàng × 6 m · chiều cao × 0,78 (chỉnh bằng vòng đo)</text>
+      <text class="ts" x="1123" y="146" text-anchor="middle">vách</text>
+      <text class="ts" x="1123" y="160" text-anchor="middle">tối</text>
+      <!-- tia nhìn -->
+      <path class="ray" d="M300 238L760 150"/>
+      <path class="ray" d="M300 238L740 196"/>
+      <text class="tm" x="430" y="240" style="fill:var(--sky)">tia nhìn chạm rừng thật trước</text>
+      <!-- khoảng cách -->
+      <path class="a" d="M838 226H876" marker-end="url(#m4)"/>
+      <text class="tm" x="857" y="218" text-anchor="middle">9 m</text>
+      <text class="tn" x="1160" y="318" text-anchor="end">KHÔNG THEO TỈ LỆ ĐỨNG · CAO ĐỘ PHÓNG ĐỂ DỄ ĐỌC</text>
+    </svg>
+    </div>
+    <figcaption><b>Lùi rừng sinh bù 9 m làm độ giống tăng chứ không giảm</b> (PSNR 14,66 → 15,82 dB). Trước đó rừng sinh bù đặt sát bìa và che mất lớp cây thật dựng từ video. Vách tối ở cuối chặn chỗ nhìn xiên lọt khe ra nền trời, vốn tạo một dải “hàng rào trắng”.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <div class="col">
+    <h2>Số đo dẫn đường</h2>
+    <p class="muted">Cùng 5 khung, cùng tư thế camera, qua từng phiên bản. Bước nhảy lớn nhất của mặt đường không đến từ thêm chi tiết mà từ sửa một lỗi hệ màu: ngưỡng viết theo sRGB trong một shader nhận màu tuyến tính đã trộn 20% xám sáng vào cả mặt đường.</p>
+  </div>
+  <figure>
+    <div class="legend" aria-hidden="true"><span><i class="sw loop"></i>PSNR toàn ảnh</span><span><i class="sw real" style="background:var(--olive)"></i>PSNR mặt đường</span></div>
+    <div class="scroll">
+    <svg viewBox="0 0 900 300" role="img" aria-label="Biểu đồ PSNR qua các phiên bản v12, v13, v14, v16, v19, v20: toàn ảnh 12,97; 14,66; 15,82; 15,90; 16,77; 16,91 dB; mặt đường 14,30; 15,42; 15,42; 15,41; 20,47; 21,99 dB.">
+      <!-- x: 6 điểm từ 90 đến 840 ; y: 12 dB → 250, 23 dB → 30 ; 1 dB = 20 px -->
+      <g>
+        <line class="gridl" x1="70" y1="250" x2="860" y2="250"/><text class="tm" x="60" y="254" text-anchor="end">12</text>
+        <line class="gridl" x1="70" y1="190" x2="860" y2="190"/><text class="tm" x="60" y="194" text-anchor="end">15</text>
+        <line class="gridl" x1="70" y1="130" x2="860" y2="130"/><text class="tm" x="60" y="134" text-anchor="end">18</text>
+        <line class="gridl" x1="70" y1="70" x2="860" y2="70"/><text class="tm" x="60" y="74" text-anchor="end">21</text>
+        <text class="tm" x="20" y="40">dB</text>
+      </g>
+      <!-- toàn ảnh: 12.97 14.66 15.82 15.90 16.77 16.91 -->
+      <polyline class="ln-a" points="90,230.6 240,196.8 390,173.6 540,172.0 690,154.6 840,151.8"/>
+      <!-- mặt đường: 14.30 15.42 15.42 15.41 20.47 21.99 -->
+      <polyline class="ln-b" points="90,204.0 240,181.6 390,181.6 540,181.8 690,80.6 840,50.2"/>
+      <g class="dot-a"><circle cx="90" cy="230.6" r="4"/><circle cx="240" cy="196.8" r="4"/><circle cx="390" cy="173.6" r="4"/><circle cx="540" cy="172" r="4"/><circle cx="690" cy="154.6" r="4"/><circle cx="840" cy="151.8" r="5.5"/></g>
+      <g class="dot-b"><circle cx="90" cy="204" r="4"/><circle cx="240" cy="181.6" r="4"/><circle cx="390" cy="181.6" r="4"/><circle cx="540" cy="181.8" r="4"/><circle cx="690" cy="80.6" r="4"/><circle cx="840" cy="50.2" r="5.5"/></g>
+      <text class="tc" x="840" y="172" text-anchor="middle">16,91</text>
+      <text class="tm" x="840" y="38" text-anchor="middle" style="fill:var(--olive)">21,99</text>
+      <text class="tm" x="90" y="246" text-anchor="middle">12,97</text>
+      <!-- chú thích sự kiện -->
+      <text class="ts" x="690" y="66" text-anchor="end">sửa bẫy hệ màu →</text>
+      <text class="ts" x="390" y="160" text-anchor="middle">rừng lùi 9 m</text>
+      <text class="ts" x="240" y="166" text-anchor="middle">dải phân cách đo</text>
+      <g class="tm"><text x="90" y="276" text-anchor="middle">v12</text><text x="240" y="276" text-anchor="middle">v13</text><text x="390" y="276" text-anchor="middle">v14</text><text x="540" y="276" text-anchor="middle">v16</text><text x="690" y="276" text-anchor="middle">v19</text><text x="840" y="276" text-anchor="middle">v20</text></g>
+    </svg>
+    </div>
+    <figcaption>Thang dọc bắt đầu từ 12 dB để thấy rõ chênh lệch; đây là biểu đồ đường, không phải cột. PSNR đo theo vùng và bỏ vùng có xe đang chạy. SSIM cùng chiều: 0,686 → 0,750.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <div class="col">
+    <h2>Chạy một lèo</h2>
+    <p class="muted">Bản nâng cấp biến các bước còn làm tay thành một đồ thị việc có cổng kiểm. Hỏng ở đâu thì dừng ở đó và nói rõ lý do; đổi một tham số chỉ chạy lại các nhánh phụ thuộc.</p>
+  </div>
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 1180 300" role="img" aria-label="Đồ thị việc chạy một lèo: tách khung, mặt nạ, rồi SfM và neo OSM với cổng tốc độ; sau đó bốn nhánh song song huấn luyện splat (đường găng), mặt đường, dải phân cách, bìa rừng, và nhánh bám xe; hội tụ ở trình xem, quét tham số bằng vòng đo, cổng PSNR, đóng gói, đăng và báo cáo.">
+      <defs>
+        <marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="hd"/></marker>
+        <marker id="m6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="hd-c"/></marker>
+      </defs>
+      <g>
+        <rect class="b-real" x="16" y="128" width="96" height="44" rx="8"/><text class="t" x="64" y="155" text-anchor="middle">tách khung</text>
+        <rect class="b-real" x="138" y="128" width="96" height="44" rx="8"/><text class="t" x="186" y="155" text-anchor="middle">mặt nạ</text>
+        <rect class="b-real" x="260" y="128" width="96" height="44" rx="8"/><text class="t" x="308" y="155" text-anchor="middle">SfM</text>
+        <rect class="b-geo" x="382" y="128" width="104" height="44" rx="8"/><text class="t" x="434" y="155" text-anchor="middle">neo OSM</text>
+        <path d="M510 150L524 136L538 150L524 164Z" class="b-loop"/>
+        <text class="tm" x="524" y="186" text-anchor="middle">tốc độ hợp lý?</text>
+        <!-- nhánh -->
+        <rect class="b-real" x="580" y="24" width="190" height="40" rx="8" style="stroke-width:2.6;stroke:var(--clay)"/><text class="t" x="675" y="49" text-anchor="middle">huấn luyện splat · lọc</text>
+        <rect class="b-real" x="580" y="82" width="190" height="36" rx="8"/><text class="t" x="675" y="105" text-anchor="middle">mặt đường (road, 4, 3)</text>
+        <rect class="b-real" x="580" y="132" width="190" height="36" rx="8"/><text class="t" x="675" y="155" text-anchor="middle">dải phân cách</text>
+        <rect class="b-real" x="580" y="182" width="190" height="36" rx="8"/><text class="t" x="675" y="205" text-anchor="middle">bìa rừng</text>
+        <rect class="b-real" x="580" y="236" width="190" height="36" rx="8"/><text class="t" x="675" y="259" text-anchor="middle">bám xe → vehicles</text>
+        <text class="tc" x="675" y="16" text-anchor="middle">đường găng</text>
+        <rect class="b-base" x="810" y="128" width="96" height="44" rx="8"/><text class="t" x="858" y="155" text-anchor="middle">trình xem</text>
+        <rect class="b-loop" x="930" y="128" width="104" height="44" rx="8"/><text class="t" x="982" y="149" text-anchor="middle">quét tham số</text><text class="tm" x="982" y="164" text-anchor="middle">measure+score</text>
+        <path d="M1050 150L1064 136L1078 150L1064 164Z" class="b-loop"/>
+        <text class="tm" x="1064" y="186" text-anchor="middle">PSNR ≥ ngưỡng?</text>
+        <rect class="b-base" x="1092" y="128" width="78" height="44" rx="8"/><text class="t" x="1131" y="149" text-anchor="middle">đăng</text><text class="tm" x="1131" y="164" text-anchor="middle">+ báo cáo</text>
+      </g>
+      <g>
+        <path class="a" d="M112 150H136" marker-end="url(#m5)"/>
+        <path class="a" d="M234 150H258" marker-end="url(#m5)"/>
+        <path class="a" d="M356 150H380" marker-end="url(#m5)"/>
+        <path class="a" d="M486 150H508" marker-end="url(#m5)"/>
+        <path class="a-c" d="M538 150C558 150 558 44 578 44" marker-end="url(#m6)"/>
+        <path class="a" d="M538 150C558 150 558 100 578 100" marker-end="url(#m5)"/>
+        <path class="a" d="M538 150H578" marker-end="url(#m5)"/>
+        <path class="a" d="M538 150C558 150 558 200 578 200" marker-end="url(#m5)"/>
+        <path class="a" d="M186 172V254H578" marker-end="url(#m5)"/>
+        <path class="a-c" d="M770 44C790 44 790 146 808 148" marker-end="url(#m6)"/>
+        <path class="a" d="M770 100C790 100 790 148 808 148"/>
+        <path class="a" d="M770 150H808" marker-end="url(#m5)"/>
+        <path class="a" d="M770 200C790 200 790 152 808 152"/>
+        <path class="a" d="M770 254C794 254 794 152 808 152"/>
+        <path class="a" d="M906 150H928" marker-end="url(#m5)"/>
+        <path class="a" d="M1034 150H1048" marker-end="url(#m5)"/>
+        <path class="a" d="M1078 150H1090" marker-end="url(#m5)"/>
+        <path class="a-c" d="M1064 136V108H982V126" marker-end="url(#m6)"/>
+        <text class="tc" x="1023" y="100" text-anchor="middle">chưa đạt: quét tiếp</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption><b>Đường găng là huấn luyện splat</b>; mặt đường, dải phân cách, bìa rừng và bám xe chạy song song với nó. Hai cổng hình thoi dừng cả dây chuyền khi kết quả vô lý (tốc độ suy ra ngoài giới hạn loại đường) hoặc chưa đủ giống (PSNR dưới ngưỡng trong <code>config.yaml</code>).</figcaption>
+  </figure>
+</section>
+
+<section>
+  <div class="col">
+    <h2>Vì sao Tesla nhanh hơn: khác ở cách dựng, không ở cách vẽ</h2>
+    <p class="muted">Cả hai đều vẽ thời gian thực. Chỗ khác nằm trước đó: mình tối ưu từng cảnh, Tesla chạy một mạng đã học sẵn.</p>
+  </div>
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 1180 250" role="img" aria-label="So sánh hai dây chuyền: phương pháp này có bước dò tư thế camera và vòng tối ưu 12 000 bước nên tính bằng giờ; Tesla có camera cân chỉnh sẵn và vị trí xe nên bỏ bước dò, dùng mạng dựng một lượt nên tính bằng mili-giây; cả hai cùng vẽ thời gian thực.">
+      <defs>
+        <marker id="m7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="hd"/></marker>
+        <marker id="m8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="hd-c"/></marker>
+      </defs>
+      <text class="tn" x="16" y="34">PHƯƠNG PHÁP NÀY</text>
+      <rect class="b-real" x="16" y="48" width="150" height="50" rx="8"/><text class="t" x="91" y="70" text-anchor="middle">1 camera</text><text class="ts" x="91" y="87" text-anchor="middle">ống kính chưa biết</text>
+      <rect class="b-loop" x="206" y="48" width="170" height="50" rx="8"/><text class="t" x="291" y="70" text-anchor="middle">dò tư thế (SfM)</text><text class="ts" x="291" y="87" text-anchor="middle">nguồn sai số ngang</text>
+      <rect class="b-loop" x="416" y="48" width="220" height="50" rx="8"/><text class="t" x="526" y="70" text-anchor="middle">tối ưu riêng cảnh này</text><text class="ts" x="526" y="87" text-anchor="middle">12 000 bước</text>
+      <path class="a-c" d="M500 48C500 22 552 22 552 46" marker-end="url(#m8)"/>
+      <rect class="b-base" x="676" y="48" width="170" height="50" rx="8"/><text class="t" x="761" y="70" text-anchor="middle">cảnh 2 km</text><text class="ts" x="761" y="87" text-anchor="middle">xem lại, bay tuỳ ý</text>
+      <rect class="b-base" x="886" y="48" width="140" height="50" rx="8"/><text class="t" x="956" y="70" text-anchor="middle">vẽ</text><text class="ts" x="956" y="87" text-anchor="middle">8,3 ms/khung</text>
+      <text class="tc" x="1100" y="78" text-anchor="middle">vài giờ</text>
+      <path class="a" d="M166 73H204" marker-end="url(#m7)"/><path class="a" d="M376 73H414" marker-end="url(#m7)"/><path class="a" d="M636 73H674" marker-end="url(#m7)"/><path class="a" d="M846 73H884" marker-end="url(#m7)"/>
+
+      <line class="gridl" x1="16" y1="128" x2="1164" y2="128"/>
+
+      <text class="tn" x="16" y="160">TESLA (THEO CÔNG BỐ VÀ BÀI ĐĂNG CỘNG ĐỒNG)</text>
+      <rect class="b-geo" x="16" y="174" width="150" height="50" rx="8"/><text class="t" x="91" y="196" text-anchor="middle">8 camera</text><text class="ts" x="91" y="213" text-anchor="middle">cân chỉnh + vị trí xe</text>
+      <rect class="zone" x="206" y="174" width="170" height="50" rx="8"/><text class="ts" x="291" y="204" text-anchor="middle">không cần dò</text>
+      <rect class="b-geo" x="416" y="174" width="220" height="50" rx="8"/><text class="t" x="526" y="196" text-anchor="middle">mạng dựng một lượt</text><text class="ts" x="526" y="213" text-anchor="middle">đã học trên đội xe</text>
+      <rect class="b-base" x="676" y="174" width="170" height="50" rx="8"/><text class="t" x="761" y="196" text-anchor="middle">cảnh quanh xe</text><text class="ts" x="761" y="213" text-anchor="middle">vài giây gần nhất</text>
+      <rect class="b-base" x="886" y="174" width="140" height="50" rx="8"/><text class="t" x="956" y="196" text-anchor="middle">vẽ</text><text class="ts" x="956" y="213" text-anchor="middle">thời gian thực</text>
+      <text class="tc" x="1100" y="204" text-anchor="middle">liên tục</text>
+      <path class="a" d="M166 199C190 199 190 199 414 199" marker-end="url(#m7)"/><path class="a" d="M636 199H674" marker-end="url(#m7)"/><path class="a" d="M846 199H884" marker-end="url(#m7)"/>
+    </svg>
+    </div>
+    <figcaption><b>Hai ô đất nung ở hàng trên là thứ hàng dưới không có:</b> bước dò tư thế camera và vòng tối ưu từng cảnh. Muốn rút từ giờ xuống phút, hướng đi là thay vòng tối ưu bằng mạng Gaussian dựng một lượt (họ pixelSplat, MVSplat, DepthSplat), dùng kết quả đó làm điểm khởi đầu rồi tối ưu thêm ít bước. Chi tiết kỹ thuật bên trong Reality View của Tesla chưa được Tesla công bố đầy đủ.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <div class="col"><h2>Bảy nguyên tắc</h2></div>
+  <ol class="rules">
+    <li><em>01</em><span><b>Thước đo trước, chỉnh sau.</b> Thay đổi hình ảnh chỉ được giữ khi vòng đo tăng.</span></li>
+    <li><em>02</em><span><b>Đo, không bịa.</b> Vị trí, kích thước, tốc độ, màu lấy từ video hoặc bản đồ thật.</span></li>
+    <li><em>03</em><span><b>Dữ liệu thật đứng trước.</b> Lớp sinh bù chỉ lấp phía sau và luôn tắt được.</span></li>
+    <li><em>04</em><span><b>Không giả định khi đo được.</b> Tỉ lệ mét từ khớp góc quay với OpenStreetMap.</span></li>
+    <li><em>05</em><span><b>Hình học cứng cho vật cứng.</b> Đường và dải phân cách là lưới; splat cho cây, cỏ, cột.</span></li>
+    <li><em>06</em><span><b>Một thay đổi, một lần đo.</b> Hiệu năng đo trên máy thật, chữa đúng loại nghẽn.</span></li>
+    <li><em>07</em><span><b>Nói rõ giới hạn.</b> Cái gì kiểm bằng số, cái gì mới kiểm bằng mắt, máy nào chưa đo.</span></li>
+  </ol>
+</section>
+
+<section>
+  <div class="col"><h2>Bài học đắt nhất</h2></div>
+  <div class="grid2">
+    <div class="card"><span class="k">Tỉ lệ</span><h3>Tốc độ suy ra 191–308 km/h</h3><p>Tỉ lệ lấy từ mặt phẳng đường là sai. Khớp hồ sơ góc quay quỹ đạo với tuyến OSM cho 108 km/h và sai số góc 0,77°.</p></div>
+    <div class="card"><span class="k">Hệ màu</span><h3>Mặt đường sáng và bạc màu</h3><p>Shader nhận màu tuyến tính, ngưỡng lại viết theo sRGB. Sửa xong, PSNR mặt đường 15,4 → 22,0 dB.</p></div>
+    <div class="card"><span class="k">Trung thực</span><h3>Xe “bịa” bị chê hai lần</h3><p>Mô phỏng giao thông tự sinh bị loại; chỉ phát lại xe thật nhận dạng từ video, đúng làn, đúng chiều, đúng lúc.</p></div>
+    <div class="card"><span class="k">Hiệu năng</span><h3>Bộ lọc CSS tốn 1,5 ms/khung</h3><p>Làm nét và chỉnh màu chuyển vào một lượt WebGL. MSAA chỉ bật trên màn thường vì splat trộn màu trên từng mẫu.</p></div>
+  </div>
+</section>
+
+<footer>
+  Bản đầy đủ của phương pháp (tầng, thông số, cổng kiểm, 16 bài học, cấu hình chạy một lèo, lệnh mẫu) nằm trong tệp <code>docs/METHOD.md</code>. Tài sản dùng trong POC: Ferrari 458 Italia (vicent091036, ví dụ three.js), Car Concept (Eric Chadwick / Khronos, CC BY 4.0), ez-tree (Daniel Greenheck, MIT), Spark (World Labs, MIT), three.js (MIT), OpenStreetMap (ODbL). Video đầu vào thuộc người quay, chỉ dùng nội bộ.
+</footer>
+</div>
+
+</body>
+</html>

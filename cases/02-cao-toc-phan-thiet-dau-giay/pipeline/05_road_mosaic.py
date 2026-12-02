@@ -9,7 +9,9 @@ P = np.array([f['p'] for f in F]); FW = np.array([f['fwd'] for f in F]); UP = np
 T = P[:, [0, 2]]; c = np.r_[0, np.cumsum(np.linalg.norm(np.diff(T, axis=0), axis=1))]; u = np.arange(0, c[-1], 0.25); Tp = np.stack([np.interp(u, c, T[:, k]) for k in (0, 1)], 1)
 tg = np.gradient(gaussian_filter1d(Tp, 20, axis=0), axis=0); tg /= np.linalg.norm(tg, axis=1, keepdims=True); nr = np.stack([-tg[:, 1], tg[:, 0]], 1)
 import os; CAMH = float(os.environ.get('CAMH', 1.45)); gy = gaussian_filter1d(np.interp(u, c, P[:, 1]) - CAMH, 24)             # cao độ mặt đường dọc tuyến: ngay dưới camera, làm mượt 6 m
-RES, L0, L1 = 0.04, -6.0, 10.0; arcs = np.arange(0, c[-1], RES); lats = np.arange(L0, L1, RES); na, nl = len(arcs), len(lats)
+CFG = json.load(open('case.json')) if os.path.exists('case.json') else {}
+RES = 0.04; L0, L1 = CFG.get('road_lat', [-6.0, 10.0]);   # dải ngang dựng mặt đường (m, trái âm), ca 02: -6…10
+arcs = np.arange(0, c[-1], RES); lats = np.arange(L0, L1, RES); na, nl = len(arcs), len(lats)
 cx = np.interp(arcs, u, Tp[:, 0]); cz = np.interp(arcs, u, Tp[:, 1]); nx = np.interp(arcs, u, nr[:, 0]); nz = np.interp(arcs, u, nr[:, 1]); cyy = np.interp(arcs, u, gy)
 imgs = {}
 IMG = os.environ.get('IMG', 'work/dataset_eq/images/' if os.path.isdir('work/dataset_eq/images') else 'work/dataset/images/')   # ảnh đã cân phơi sáng (03b)

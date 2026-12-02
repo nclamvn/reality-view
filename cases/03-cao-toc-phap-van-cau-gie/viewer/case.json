@@ -17,5 +17,15 @@
   110
  ],
  "forest": false,
- "exposure_hp_s": 8
+ "exposure_hp_s": 8,
+ "road_lat": [
+  -11.0,
+  11.0
+ ],
+ "median_lat": -9.8,
+ "grass_edge": false,
+ "barrier_h": 0.8,
+ "dash_lat": -2.9,
+ "dash_min_contrast": 0.5,
+ "grass_left": true
 }

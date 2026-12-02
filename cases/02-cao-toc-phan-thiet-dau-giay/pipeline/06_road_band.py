@@ -23,7 +23,8 @@ for k in range(J['tiles']):
     if hole.sum(): im = cv2.inpaint(np.ascontiguousarray(im), cv2.dilate(hole, np.ones((5, 5), np.uint8)), 6, cv2.INPAINT_TELEA)
     cv2.imwrite(f'viewer/road_{k}.jpg', im[::-1], [cv2.IMWRITE_JPEG_QUALITY, 82]); print(k, 'vá', int(hole.sum()), 'điểm')
 im = np.hstack([cv2.imread(f'viewer/road_{k}.jpg') for k in range(J['tiles'])])[::-1][:, :na]; ov = im.copy(); ov[~band] = ov[~band] // 3
-cv2.imwrite('work/seg/road_chk.jpg', cv2.resize(np.vstack([ov[::-1, 0:7000], ov[::-1, 7000:14000]]), None, fx=0.25, fy=0.5))
+hw = (ov.shape[1] + 1) // 2; ov2 = np.zeros((ov.shape[0], 2 * hw, 3), ov.dtype); ov2[:, :ov.shape[1]] = ov   # ảnh kiểm: hai nửa quãng xếp chồng, mọi độ dài
+cv2.imwrite('work/seg/road_chk.jpg', cv2.resize(np.vstack([ov2[::-1, :hw], ov2[::-1, hw:]]), None, fx=0.25, fy=0.5))
 # bản thô sau bước này là đầu vào cố định của 07_road_edges.py: chạy lại 07/08 bao nhiêu lần cũng ra cùng kết quả
 import shutil
 for k in range(J['tiles']): shutil.copy(f'viewer/road_{k}.jpg', f'work/seg/road_raw_{k}.jpg')

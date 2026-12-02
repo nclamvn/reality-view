@@ -8,7 +8,7 @@ A = json.load(open('viewer/align.json')); C = A['cam']; F = A['frames']; J = jso
 P = np.array([f['p'] for f in F]); FW = np.array([f['fwd'] for f in F]); UP = np.array([f['up'] for f in F]); RT = np.cross(FW, UP)
 T = P[:, [0, 2]]; c = np.r_[0, np.cumsum(np.linalg.norm(np.diff(T, axis=0), axis=1))]; u = np.arange(0, c[-1], 0.25); Tp = np.stack([np.interp(u, c, T[:, k]) for k in (0, 1)], 1)
 tg = np.gradient(gaussian_filter1d(Tp, 20, axis=0), axis=0); tg /= np.linalg.norm(tg, axis=1, keepdims=True); nr = np.stack([-tg[:, 1], tg[:, 0]], 1); gy = gaussian_filter1d(np.interp(u, c, P[:, 1]) - CAMH, 24)
-st = np.array(J['st']); LO = np.array(J['lo']); H = 1.3   # chiều cao chọn sao cho đỉnh khối chiếu trùng mép trên dải bê tông trong 4 khung kiểm (60, 150, 250, 350); đám mây điểm thưa ở mép trên nên đo thấp hơn
+st = np.array(J['st']); LO = np.array(J['lo']); H = float((json.load(open('case.json')) if os.path.exists('case.json') else {}).get('barrier_h', 1.3))   # chiều cao chọn sao cho đỉnh khối chiếu trùng mép trên dải bê tông trong 4 khung kiểm (60, 150, 250, 350); đám mây điểm thưa ở mép trên nên đo thấp hơn
 PROF = [(0.0, 0.0), (-0.06, 0.075), (-0.20, 0.25), (-0.30, H)]          # (lệch ngang so với chân, cao) mặt phía đường mình
 def lat_of(h): xs = [p[0] for p in PROF]; hs = [p[1] for p in PROF]; return np.interp(h, hs, xs)
 RA, RH = 0.04, 0.015; arcs = np.arange(0, c[-1], RA); hs = np.arange(0, H, RH) + RH / 2; na, nh = len(arcs), len(hs)

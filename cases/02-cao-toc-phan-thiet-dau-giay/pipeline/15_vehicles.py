@@ -7,6 +7,8 @@ from scipy.spatial import cKDTree
 A = json.load(open('viewer/align.json')); C = A['cam']; F = A['frames']; RJ = json.load(open('viewer/road.json')); import os; T = json.load(open(os.environ.get('TR', 'work/seg/tracks_rtdetr.json'))); FPS = 6; CAMH = 1.45
 CFG = json.load(open('case.json')) if os.path.exists('case.json') else {}
 # hình học ngang của tuyến: MED = mép trái lòng đường mình (chân dải phân cách giữa), lấy từ case.json hoặc trung vị đo được ở road.json; LW = bề rộng làn
+VMIN, VMAX = CFG.get('vehicle_v_ms', [20.0, 36.0])   # khoảng tốc độ xe cùng chiều khi vết quá ngắn để khớp (m/s); ca 02: 72–130 km/h
+VS_MIN_KMH = CFG.get('min_vehicle_kmh', 40)   # vết cùng chiều chậm hơn mức này là vật đứng yên nhận nhầm; đường đông, chạy chậm thì hạ xuống
 MED = float(CFG.get('median_lat', np.median(RJ['lo']))); HI = float(np.median(RJ['hi'])); LW = float(CFG.get('lane_w', 3.75))
 P = np.array([f['p'] for f in F]); FW = np.array([f['fwd'] for f in F]); UP = np.array([f['up'] for f in F]); RT = np.cross(FW, UP)
 cum = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, [0, 2]], axis=0), axis=1))]; u = np.arange(0, cum[-1], 0.25); Tp = np.stack([np.interp(u, cum, P[:, k]) for k in range(3)], 1)
@@ -59,17 +61,21 @@ for tid, o in obs.items():
     opp = k < -2 or lm < MED - 0.2 or lm <= MED - 6.5; lanes = LO if opp else LS; ln = int(np.argmin([abs(lm - L) for L in lanes]))
     # vết ngắn hoặc tốc độ phi lý (xe nhỏ ở xa, đo theo bề ngang hộp): dùng tốc độ điển hình trên cao tốc, neo vị trí vào trung vị các lần đo
     k_raw = float(k)   # tốc độ khớp được trước khi thay bằng giá trị điển hình: dùng cho cổng vật đứng yên
-    if keep.sum() < 10 or abs(k) > 38: k = -24.0 if opp else float(np.clip(k, 20, 36)); b = float(np.median(s[keep] - k * t[keep]))
+    if keep.sum() < 10 or abs(k) > VMAX + 2: k = -24.0 if opp else float(np.clip(k, VMIN, VMAX)); b = float(np.median(s[keep] - k * t[keep]))
     if opp and lm > MED - 0.7: lm = LO[1]
     big_frac = np.mean([c_ in (5, 7) for c_ in cls]); kind = 'truck' if big_frac >= 0.4 or ((H > 2.6 or opp) and big_frac > 0) else 'car'   # đa số lần nhận dạng là xe tải/khách thì là xe tải
-    out.append(dict(id=int(tid), kind=kind, dir='O' if opp else 'S', lane=ln, lat=round(lm, 2), lat_meas=round(lm, 2), rgb=[int(v) for v in rgb], t0=round(float(t[keep].min()), 2), t1=round(float(t[keep].max()), 2), v=round(float(k), 2), b=round(float(b), 2), n=int(keep.sum()), h=round(H, 2),
+    lat_out = lm
+    if CFG.get('clamp_lat') and not opp and not (MED + 0.9 <= lm <= HI - 0.9): lat_out = LS[ln]   # đo ngang lệch ra ngoài lòng đường (xe xa, cầu cạn nghiêng): đặt vào làn gần nhất, giữ số đo ở lat_meas
+    out.append(dict(id=int(tid), kind=kind, dir='O' if opp else 'S', lane=ln, lat=round(lat_out, 2), lat_meas=round(lm, 2), rgb=[int(v) for v in rgb], t0=round(float(t[keep].min()), 2), t1=round(float(t[keep].max()), 2), v=round(float(k), 2), b=round(float(b), 2), n=int(keep.sum()), h=round(H, 2),
                     zmin=round(float(o[keep, 4].min()), 1), zmax=round(float(o[keep, 4].max()), 1), smax=round(float(max(a[4] for a in obs[tid])), 3), k_raw=round(k_raw, 2)))
     EV_OUT[int(tid)] = EVI[tid]
 # Xe chiều ngược lại: bị dải bê tông che gần hết, máy nhận dạng chỉ thấy phần trên trong vài khung với độ tin thấp nên không bám vết được.
 # Gom lại bằng tay: mọi lần nhận dạng (kể cả chưa có mã vết) nằm phía sau dải phân cách, nối các lần ở khung liền nhau có vị trí khớp chuyển động ngược chiều.
 OD = []
+if not CFG.get('opposite_group', True): T_OD = []   # ca không có dải bê tông che xe ngược chiều: bỏ bước gom tay (nó sẽ bắt nhầm xe cùng chiều phía trước khi đường cong)
+else: T_OD = T
 def iou(a, b): ix = max(0, min(a[2], b[2]) - max(a[0], b[0])); iy = max(0, min(a[3], b[3]) - max(a[1], b[1])); I = ix * iy; return I / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - I + 1e-9)
-for i, fr in enumerate(T):
+for i, fr in enumerate(T_OD):
     dets = sorted(fr['det'], key=lambda d: -d['s']); uniq = []
     for d in dets:
         if all(iou(d['b'], e['b']) < 0.5 for e in uniq): uniq.append(d)            # một xe bị gán nhiều lớp (xe con/xe tải/xe khách) cùng một hộp: giữ hộp tin cậy nhất
@@ -103,7 +109,7 @@ for g in groups:
     EV_OUT[out[-1]['id']] = [(q[5], q[7], q[3]) for q in g]
 # cổng hợp lý: vết cùng chiều chạy dưới 40 km/h trên cao tốc gần như chắc là vật đứng yên bị nhận nhầm (giá long môn, biển báo trên cao);
 # vết ngược chiều có mã mà tốc độ khớp được dưới 30 km/h là khớp hỏng (xe bị dải phân cách che), để nhóm gom tay bên dưới đảm nhận
-bad = [r for r in out if r['id'] < 10000 and ((r['dir'] == 'S' and r['v'] * 3.6 < 40) or (r['dir'] == 'O' and abs(r['v']) * 3.6 < 30))]
+bad = [r for r in out if r['id'] < 10000 and ((r['dir'] == 'S' and r['v'] * 3.6 < VS_MIN_KMH) or (r['dir'] == 'O' and abs(r['v']) * 3.6 < 30))]
 if bad: print('bỏ vết phi lý:', ', '.join(f"{r['id']} ({r['dir']}, {r['v'] * 3.6:.0f} km/h)" for r in bad))
 out = [r for r in out if r not in bad]
 # bỏ vết chiều ngược trùng với nhóm vừa gom (vết có mã nhưng cùng thời điểm)

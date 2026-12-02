@@ -27,5 +27,13 @@
  "barrier_h": 0.8,
  "dash_lat": -2.9,
  "dash_min_contrast": 0.5,
- "grass_left": true
+ "grass_left": true,
+ "opposite_group": false,
+ "vehicle_v_ms": [
+  5.0,
+  25.0
+ ],
+ "min_vehicle_kmh": 12,
+ "up_mode": "plane_noroll",
+ "clamp_lat": true
 }

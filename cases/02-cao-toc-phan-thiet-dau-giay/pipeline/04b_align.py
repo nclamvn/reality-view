@@ -11,7 +11,10 @@ r = pycolmap.Reconstruction('work/dataset/sparse'); ims = sorted(r.images.values
 C = np.array([i.projection_center() for i in ims]); Rs = [i.cam_from_world().rotation.matrix() for i in ims]; P = np.array([p.xyz for p in r.points3D.values()])
 n0 = np.mean([-R[1] for R in Rs], 0); n0 /= np.linalg.norm(n0)
 # hướng lên = pháp tuyến mặt phẳng khớp qua các vị trí camera (quỹ đạo cong 26° nên mặt phẳng xác định rõ); KHÔNG lấy trục lên của camera vì camera chúc xuống vài độ
-n = np.linalg.svd(C - C.mean(0))[2][2]; n = n if n @ n0 > 0 else -n; print('camera chúc xuống', round(float(np.degrees(np.arccos(np.clip(n @ n0, -1, 1)))), 1), 'độ so với pháp tuyến quỹ đạo')
+n = np.linalg.svd(C - C.mean(0))[2][2]; n = n if n @ n0 > 0 else -n;
+if CFG.get('up_mode') == 'plane_noroll':   # đường lên cầu cạn trong lúc cong (ca 03: cao 7,7 m trên 511 m) làm mặt phẳng quỹ đạo nghiêng ngang ~10°; camera gắn taplo không nghiêng ngang, nên bỏ thành phần dọc trục ngang của camera
+    rx = np.mean([R[0] for R in Rs], 0); rx /= np.linalg.norm(rx); print('bỏ nghiêng ngang', round(float(np.degrees(np.arcsin(np.clip(n @ rx, -1, 1)))), 1), 'độ'); n = n - (n @ rx) * rx; n /= np.linalg.norm(n)
+print('camera chúc xuống', round(float(np.degrees(np.arccos(np.clip(n @ n0, -1, 1)))), 1), 'độ so với pháp tuyến quỹ đạo')
 Ph = C - np.outer(C @ n, n); seg = np.linalg.norm(np.diff(Ph, axis=0), axis=1); ua = np.r_[0, np.cumsum(seg)] / seg.sum()
 R2 = json.load(open('work/osm/route.json')); xy = np.array(R2['xy']); arc = np.array(R2['arc'])
 def heading_profile_err(L, A):   # sai số góc (độ) giữa hướng đi của quỹ đạo SfM và hướng tuyến OSM, sau khi bỏ độ lệch quay chung

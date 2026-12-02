@@ -35,5 +35,16 @@
  ],
  "min_vehicle_kmh": 12,
  "up_mode": "plane_noroll",
- "clamp_lat": true
+ "clamp_lat": true,
+ "sky_el1": 85,
+ "sky_rgb": [
+  0.929,
+  0.932,
+  0.931
+ ],
+ "ground_rgb": [
+  0.4,
+  0.41,
+  0.4
+ ]
 }

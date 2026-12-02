@@ -14,7 +14,7 @@ A = json.load(open('viewer/align.json')); C = A['cam']; F = A['frames']
 IMG = 'work/dataset_eq/images/' if os.path.isdir('work/dataset_eq/images') else 'work/dataset/images/'
 STEP = int(sys.argv[1]) if len(sys.argv) > 1 else 2
 RES = 0.1                      # độ mỗi điểm ảnh của toàn cảnh
-EL0, EL1 = -2.0, 50.0          # dải độ cao lưu (dưới chân trời một chút để mép hoà vào sương)
+EL0, EL1 = -2.0, float((json.load(open('case.json')) if os.path.exists('case.json') else {}).get('sky_el1', 50.0))   # dải độ cao lưu (dưới chân trời một chút để mép hoà vào sương); camera ngửa lên (ca 03, 24°) thì cần tới 85°
 S = 0.5                        # xử lý ở nửa độ phân giải khung
 HO = int(os.environ.get('HOLDOUT', 0)); SEG = int(os.environ.get('SKY_SEG', 36))   # SEG: số khung mỗi đoạn trời (36 = 6 s, ~180 m)   # >0: bỏ khung i % HO == 0 (khung giữ lại để chấm điểm)
 

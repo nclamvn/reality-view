@@ -14,6 +14,12 @@ if cmd == 'align':
     lo, hi = float(os.environ.get('V_MIN', vr[0])), float(os.environ.get('V_MAX', vr[1]))
     if not lo <= med <= hi: fail(f'tốc độ {med:.0f} km/h ngoài [{lo:.0f}, {hi:.0f}] của loại đường: tỉ lệ mét sai')
     if rms > float(os.environ.get('RMS_MAX', 15)): fail(f'quỹ đạo lệch tuyến OSM {rms} m: chọn sai đoạn tuyến hoặc sai điểm bắt đầu')
+    # liền mạch: vị trí camera so với trung vị trượt 11 khung. Ca 03 lần đầu nhảy 4,4 m theo chiều đứng ở khung 140–148 (xe tải che sát, mặt nạ bỏ gần nửa khung):
+    # SfM vẫn "đủ khung" nhưng hai nửa quỹ đạo lệch nhau; xe ảo chui xuống mặt đường. Chữa: thêm khung dày ở đoạn đó (03_sfm.py EXTRA=)
+    from scipy.ndimage import median_filter
+    sm = np.stack([median_filter(P[:, k], 11, mode='nearest') for k in range(3)], 1); dev = np.linalg.norm(P - sm, axis=1); jm = float(os.environ.get('JUMP_MAX', 1.0))
+    print(f'lệch khỏi quỹ đạo trượt: lớn nhất {dev.max():.2f} m ở khung {int(dev.argmax())}')
+    if dev.max() > jm: fail(f'quỹ đạo camera nhảy {dev.max():.2f} m ở khung {int(dev.argmax())} (ngưỡng {jm} m): SfM nối hỏng đoạn này')
 elif cmd == 'scores':
     var = sys.argv[2]; th = float(sys.argv[3]) if len(sys.argv) > 3 else 15.0; S = json.load(open('work/cmp/scores.json'))
     if var not in S: fail(f'chưa có số đo cho {var}: chạy measure.js rồi score.py trước')

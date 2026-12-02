@@ -37,7 +37,9 @@ Tham số trang:
 | `?br=250` | Bán kính đảo thực tại (m); 74 là kiểu cũ |
 | `?w=0` | Tắt rừng sinh bù |
 | `?ex=0` | Tắt phơi sáng theo camera thật |
-| `?sang=1.5` | Độ sáng hiển thị (1 là như ảnh dựng gốc); không ảnh hưởng chế độ đo |
+| `?sang=1.5` | Độ sáng hiển thị của cảnh (1 là như ảnh dựng gốc); không áp lên xe, không ảnh hưởng chế độ đo |
+| `?xect=1.18` | Độ tương phản của xe (xe mình và xe thật) |
+| `?xemask=0` | Tắt mặt nạ xe: nâng sáng áp lên cả xe như bản trước |
 | `?skypano=0` | Dùng trời vẽ bằng shader thay cho trời ghép từ video |
 | `?aa=1` | Bật MSAA |
 | `?pr=1` | Khoá tỉ lệ điểm ảnh |

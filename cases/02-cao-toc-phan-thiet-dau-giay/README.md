@@ -37,6 +37,7 @@ Tham số trang:
 | `?br=250` | Bán kính đảo thực tại (m); 74 là kiểu cũ |
 | `?w=0` | Tắt rừng sinh bù |
 | `?ex=0` | Tắt phơi sáng theo camera thật |
+| `?sang=1.5` | Độ sáng hiển thị (1 là như ảnh dựng gốc); không ảnh hưởng chế độ đo |
 | `?skypano=0` | Dùng trời vẽ bằng shader thay cho trời ghép từ video |
 | `?aa=1` | Bật MSAA |
 | `?pr=1` | Khoá tỉ lệ điểm ảnh |

@@ -14,6 +14,11 @@ VEH = (2, 3, 5, 7)
 FS = sorted(glob.glob('work/dataset/images/*.jpg'))
 
 
+def ego(b, W=1600, H=900):
+    """Hộp của chính xe quay: taplo/ca-pô bị nhận nhầm là xe con, phủ gần hết bề ngang và chạm mép dưới (ca 03: có khung hộp này cao tới nửa khung)."""
+    return (b[2] - b[0]) > 0.8 * W and b[3] > 0.95 * H
+
+
 def iou(a, b):
     """a: (n,4), b: (m,4) → (n,m)"""
     x0 = np.maximum(a[:, None, 0], b[None, :, 0]); y0 = np.maximum(a[:, None, 1], b[None, :, 1])
@@ -84,7 +89,7 @@ def match(tracks, boxes, th):
 def track(out_path='work/seg/tracks_rtdetr.json', hi=0.40, lo=0.12, th1=0.15, th2=0.25, max_miss=6):
     D = json.load(open(DET)); tracks = []; out = []
     for fr, f in zip(D, FS):
-        dets = [d for d in fr['det'] if d['s'] >= lo]
+        dets = [d for d in fr['det'] if d['s'] >= lo and not ego(d['b'])]
         H = [d for d in dets if d['s'] >= hi]; Lw = [d for d in dets if d['s'] < hi]
         p1, ut, uh = match(tracks, [d['b'] for d in H], th1)          # lượt 1: hộp chắc chắn
         for i, j in p1: tracks[i].update(H[j]['b'], H[j]['s'], H[j]['c'])

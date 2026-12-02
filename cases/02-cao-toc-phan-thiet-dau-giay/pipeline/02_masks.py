@@ -13,6 +13,10 @@ DET = os.environ.get('DET', 'rtdetr')
 CLASSES = (0, 1, 2, 3, 5, 7)   # người, xe đạp, xe con, xe máy, xe buýt, xe tải (mã COCO, cả hai bộ nhận dạng dùng chung)
 
 
+def ego(b, W=1600, H=900):   # taplo của chính xe quay bị nhận là xe con: phủ gần hết bề ngang, chạm mép dưới. Bỏ qua, mặt nạ tĩnh đã lo phần taplo
+    return (b[2] - b[0]) > 0.8 * W and b[3] > 0.95 * H
+
+
 def shadow(mk, x0, y0, x1, y1):   # bóng đổ dưới gầm xe
     H, W = mk.shape
     mk[max(0, int(y1 - (y1 - y0) * 0.1)):min(H, int(y1 + (y1 - y0) * 0.15)), max(0, int(x0) - 8):min(W, int(x1) + 8)] = False
@@ -35,7 +39,7 @@ elif os.path.exists('work/seg/det_rtdetr.json'):   # đã nhận dạng ở bư�
     def dyn_boxes(f, mk):
         n = 0
         for d in _D.get(os.path.basename(f), []):
-            if d['s'] < 0.15 or d['c'] not in CLASSES: continue
+            if d['s'] < 0.15 or d['c'] not in CLASSES or ego(d['b']): continue
             x0, y0, x1, y1 = d['b']; p = 12
             mk[max(0, int(y0) - p):int(y1) + p, max(0, int(x0) - p):int(x1) + p] = False; shadow(mk, x0, y0, x1, y1); n = 1
         return n
@@ -53,7 +57,7 @@ else:
         r = proc.post_process_object_detection(out, target_sizes=[(im.height, im.width)], threshold=0.15)[0]
         n = 0
         for l, b in zip(r['labels'].numpy(), r['boxes'].numpy()):
-            if int(l) not in CLASSES: continue
+            if int(l) not in CLASSES or ego(b): continue
             x0, y0, x1, y1 = b; p = 12
             mk[max(0, int(y0) - p):int(y1) + p, max(0, int(x0) - p):int(x1) + p] = False; shadow(mk, x0, y0, x1, y1); n = 1
         return n

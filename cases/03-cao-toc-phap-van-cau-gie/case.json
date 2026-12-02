@@ -7,9 +7,10 @@
  "lon0": 105.84918,
  "video": {
   "start_s": 10,
-  "dur_s": 62.5,
+  "dur_s": 43.5,
   "crop": "3456:1944:0:112",
-  "nguon": "Lê Huy Vlog, 'Cách đi cao tốc Pháp Vân – Cầu Giẽ – Ninh Bình', YouTube 3/2025, đoạn từ phút 4:58"
+  "nguon": "Lê Huy Vlog, 'Cách đi cao tốc Pháp Vân – Cầu Giẽ – Ninh Bình', YouTube 3/2025, đoạn từ phút 4:58",
+  "ghi_chu": "Video gốc có một chỗ cắt dựng ở giây 53,5 của bản ghi (khung 262 nhảy sang đoạn đường khác); chỉ dùng đoạn liền trước chỗ cắt."
  },
  "v_kmh": [
   40,

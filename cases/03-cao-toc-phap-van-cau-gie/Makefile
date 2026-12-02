@@ -4,7 +4,7 @@
 # make test · make measure V=v_moi · make serve
 VIDEO ?= input/recording.mov
 START ?= 10
-DUR   ?= 62.5
+DUR   ?= 43.5
 CROP  ?= 3456:1944:0:112
 OSM_NAME ?= Đường cao tốc Pháp Vân - Cầu Giẽ
 LAT0 ?= 20.96552

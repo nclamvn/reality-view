@@ -9,7 +9,8 @@ for f in glob.glob('work/dataset/masks/*.png'):
     d = str(W / 'cmask') + '/' + os.path.basename(f)[:-4] + '.jpg.png'
     if not os.path.exists(d): os.symlink(os.path.abspath(f), d)
 t = time.time()
-ro = pycolmap.ImageReaderOptions(); ro.camera_model = 'OPENCV'; ro.mask_path = str(W / 'cmask')
+ro = pycolmap.ImageReaderOptions(); ro.camera_model = os.environ.get('CAM_MODEL', 'OPENCV');   # SIMPLE_RADIAL: điểm ảnh vuông (khuyên dùng từ v22, xem EXPERIMENTS)
+ro.mask_path = str(W / 'cmask')
 eo = pycolmap.FeatureExtractionOptions(); eo.sift.max_num_features = 6000; eo.max_image_size = 1600; eo.num_threads = 2
 pycolmap.extract_features(db, IMG, camera_mode=pycolmap.CameraMode.SINGLE, reader_options=ro, extraction_options=eo)
 print('trích đặc trưng', round(time.time() - t), 's', flush=True); t = time.time()

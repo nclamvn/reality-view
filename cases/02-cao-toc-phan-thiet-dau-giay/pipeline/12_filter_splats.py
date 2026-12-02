@@ -36,5 +36,15 @@ kG = (lat2 > LOb) & (lat2 < HIb + 0.3) & (y < 2.5) & greenish & (d < 60)
 kE = (lat2 > HIb - 0.3) & (lat2 < HIb + 1.2) & (y < 0.8) & (sc.max(1) > 0.35) & (d < 60)          # vệt lớn ở mép cỏ/nhựa
 print('dải phân cách', int(kB.sum()), '| sát mặt nhựa', int(kR.sum()), '| cỏ chồm lên nhựa', int(kG.sum()), '| vệt lớn mép đường', int(kE.sum()))
 kill = k1 | k2 | k3 | k4 | k9 | kB | kR | kG | kE
-print(f'{n} splat; trong suốt {k1.sum()}, gai {k2.sum()}, trong đường xe đi qua {k3.sum()}, dưới đất/quá xa {k4.sum()}, không được giám sát {k9.sum()} → giữ {n - kill.sum()}')
+# (10) splat lơ lửng cô lập: trong bán kính r (nới theo khoảng cách tới tuyến, vì splat xa thưa hơn) có ít hơn FLOAT_N splat còn giữ khác, và nằm trên mặt đất.
+# Bề mặt thật (tán cây, mặt đường, vách) luôn dày đặc; một splat đứng một mình giữa không trung là bóng ma do sai khớp hoặc vật chuyển động.
+FN = int(os.environ.get('FLOAT_N', 0)); kF = np.zeros(n, bool)   # mặc định tắt: với FLOAT_N=4, cây gần mất mảng lớn (PSNR vùng cây trên khung giữ lại 11,8 → 7,4 dB, xem EXPERIMENTS)
+if FN > 0:
+    keep_ix = np.where(~kill)[0]; tree = cKDTree(P[keep_ix]); r = 0.35 + 0.025 * d[keep_ix]
+    cnt = np.array([len(x) for x in tree.query_ball_point(P[keep_ix], r, workers=-1)]) - 1
+    kF[keep_ix[(cnt < FN) & (y[keep_ix] > 0.6)]] = True
+kill |= kF
+print(f'{n} splat; trong suốt {k1.sum()}, gai {k2.sum()}, trong đường xe đi qua {k3.sum()}, dưới đất/quá xa {k4.sum()}, không được giám sát {k9.sum()}, lơ lửng cô lập {kF.sum()} → giữ {n - kill.sum()}')
 h2 = head.replace(f'element vertex {n}', f'element vertex {n - kill.sum()}'); open(dst, 'wb').write(h2.encode() + D[~kill].tobytes())
+if os.environ.get('FLOAT_DIAG'):
+    for nm, mk in (('lơ lửng', kF), ('giữ', ~kill)): print(nm, 'd p10/50/90', np.percentile(d[mk], [10, 50, 90]).round(1), 'y', np.percentile(y[mk], [10, 50, 90]).round(1), 'op', np.percentile(op[mk], [10, 50, 90]).round(2), 'smax', np.percentile(smax[mk], [10, 50, 90]).round(2))

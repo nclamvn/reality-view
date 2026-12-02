@@ -15,10 +15,10 @@ Nghiên cứu theo hướng tính năng Reality View trên Tesla FSD (camera ả
 |---|---|
 | **Đầu vào** | 1 video 66 giây quay qua kính lái. Không GPS, không thông số ống kính |
 | **Đầu ra** | 2 km đường dựng lại trên trình duyệt, gồm: cảnh 3D Gaussian Splatting; mặt đường và dải phân cách là lưới đo được; xe thật phát lại đúng làn, đúng lúc; camera ảo bám đuôi, nhìn từ trên cao, chế độ Trên dưới |
-| **Độ giống với video** | PSNR 12,97 → **16,92 dB**, SSIM 0,686 → **0,751**, mặt đường 14,30 → **22,01 dB**. Đo ở đúng tư thế camera thật, bỏ vùng có xe |
-| **Hiệu năng** | **8,3 ms/khung** (120 khung/giây, p95 9,1 ms), GPU 4,1 ms trên M1 Max, Chrome, 3338×1792 điểm ảnh |
-| **Neo bản đồ** | OpenStreetMap: sai số góc 0,77°, quỹ đạo lệch tuyến 2,66 m, tốc độ suy ra 109 km/h |
-| **Tái lập** | `make post` chạy lại toàn bộ phần sau SfM và huấn luyện trong ~3 phút. Kết quả trùng từng byte với bản trình diễn; độ giống đo lại 16,92 dB |
+| **Độ giống với video** | Trên khung **không có trong dữ liệu học**: PSNR **22,11 dB**, SSIM 0,798, LPIPS 0,375. Trên khung học: 12,97 (v12) → 16,92 (v21) → **22,80 dB** (v22). Đo ở đúng tư thế camera thật, bỏ vùng có xe |
+| **Hiệu năng** | **8,3 ms/khung** (120 khung/giây, p95 8,8 ms), GPU 5,4 ms trên M1 Max, Chrome, 3338×1792 điểm ảnh (v22: đảo thực tại 250 m, 45 xe) |
+| **Neo bản đồ** | OpenStreetMap: sai số góc 0,77°, quỹ đạo lệch tuyến 2,66 m, tốc độ suy ra 109 km/h. Kiểm độc lập bằng MapAnything: 125,82 m so với 125,79 m trên cùng quãng |
+| **Tái lập** | `make post` chạy lại toàn bộ phần sau SfM và huấn luyện trong ~4 phút. `make holdout && make measure-ho` cho điểm khách quan |
 
 ---
 
@@ -29,6 +29,21 @@ Nghiên cứu theo hướng tính năng Reality View trên Tesla FSD (camera ả
 Camera ảo được đặt đúng vị trí và hướng camera thật ở từng khung. Ảnh dựng được chụp lại rồi so với khung video gốc.
 
 ![Video gốc và ảnh dựng ở cùng tư thế camera, ba thời điểm](docs/img/cao_toc_do_giong.jpg)
+
+### Điểm khách quan: đo trên khung chưa từng được học (v22)
+
+Đến v21, năm khung đo đều nằm trong dữ liệu học, nên điểm cho biết cảnh *nhớ* video tốt đến đâu, chưa cho biết nó dựng góc nhìn mới tốt đến đâu. Từ v22, mỗi khung thứ 10 bị giữ lại khỏi mọi bước học và ghép (splat, mặt đường, dải phân cách, trời). Năm khung đo cũ đều thuộc nhóm này.
+
+![Video gốc, v21 và v22 trên khung giữ lại](docs/img/cao_toc_v22_giu_lai.jpg)
+
+| Đo trên 5 khung giữ lại | PSNR | SSIM | LPIPS ↓ | Mặt đường | Cây | Trời |
+|---|---|---|---|---|---|---|
+| Splat thuần do Brush dựng (trần tham chiếu) | 24,79 | 0,831 | 0,404 | 24,14 | 25,38 | 25,57 |
+| **Trang xem v22** | **22,11** | **0,798** | **0,375** | 20,98 | 20,18 | 26,41 |
+
+Trang xem có LPIPS tốt hơn splat thuần (trời ghép từ video, mặt đường lưới sắc), nhưng PSNR còn kém 2,7 dB, phần lớn ở hàng cây. Bước kế tiếp nằm ở đó. Toàn bộ thử nghiệm của vòng này, kể cả hướng bị bỏ: [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md).
+
+### Tiến trình
 
 Các con số không phải chấm bằng mắt. Mỗi thay đổi đều được đo lại và chỉ được giữ khi chỉ số tăng:
 
@@ -42,9 +57,20 @@ Các con số không phải chấm bằng mắt. Mỗi thay đổi đều đư�
 | v16 | sửa khung ảnh cây xa, vách rừng, hệ số chiều cao | 15,90 | 0,717 | 15,41 |
 | v19 | sửa bẫy hệ màu của shader mặt đường | 16,77 | 0,748 | 20,47 |
 | v20 | hiệu chỉnh màu trời và độ sáng nhựa theo video | 16,91 | 0,750 | 21,99 |
-| **v21** | **kho mã sạch, dây chuyền chạy lại bằng `make post`** | **16,92** | **0,751** | **22,01** |
+| v21 | kho mã sạch, dây chuyền chạy lại bằng `make post` | 16,92 | 0,751 | 22,01 |
+| **v22** | **cân phơi sáng, trời ghép từ video, đảo thực tại 250 m, xe RT-DETR** | **22,80** | **0,822** | **22,18** |
 
-Số liệu gốc: [`measure/history.json`](cases/02-cao-toc-phan-thiet-dau-giay/measure/history.json). Cách đo: [`measure/score.py`](cases/02-cao-toc-phan-thiet-dau-giay/measure/score.py) (PSNR, SSIM, SSIM thô, khớp cạnh, theo vùng đường / cây / nhà / trời).
+Số liệu gốc: [`measure/history.json`](cases/02-cao-toc-phan-thiet-dau-giay/measure/history.json). Cách đo: [`measure/score.py`](cases/02-cao-toc-phan-thiet-dau-giay/measure/score.py) (PSNR, SSIM, SSIM thô, khớp cạnh, LPIPS-VGG, theo vùng đường / cây / nhà / trời) và [`measure/flicker.py`](cases/02-cao-toc-phan-thiet-dau-giay/measure/flicker.py) (chập chờn theo thời gian so với sàn của video thật).
+
+### Bốn phát hiện của vòng v22
+
+1. **Splat không kém, trang xem đang giấu nó.** "Đảo thực tại" 86 m quanh xe xoá hàng cây xa khi nhìn dọc tuyến. Nới lên 250 m: +2,1 dB trên khung giữ lại.
+2. **Trời ghép từ video**, chia đoạn 6 s vì mây lệch thị sai: PSNR vùng trời 15,7 → 26,4 dB trên khung giữ lại.
+3. **Tỉ lệ mét đúng.** MapAnything (bản Apache), không dùng bản đồ, cho cùng quãng đường với neo OpenStreetMap tới 0,03%.
+4. **Tiêu cự là nghi phạm của lệch ngang.** Khử méo ống kính không đổi gì. Dữ liệu không quyết định được tỉ lệ fy/fx = 1,19 của SfM; MapAnything ước điểm ảnh vuông, tiêu cự ~1237 px so với 860 px.
+
+![Trời ghép từ video, một đoạn 6 giây](docs/img/cao_toc_troi_ghep.jpg)
+<sub>Một đoạn trời ghép từ các khung trong 6 giây, trải theo phương vị × độ cao. Trang xem trộn hai đoạn gần nhất theo thời gian.</sub>
 
 ### Hiệu năng trên máy thật
 
@@ -52,10 +78,10 @@ Bảng dưới do chế độ đo có sẵn trong trang tạo ra (bấm vào c�
 
 ![Bảng đo hiệu năng trên MacBook Pro M1 Max](docs/img/cao_toc_hieu_nang.jpg)
 
-| Trước tối ưu | Sau tối ưu |
-|---|---|
-| 11,6 ms/khung, p95 17,3 ms (hay tụt về 60 khung/giây) | 8,3 ms/khung, p95 9,1 ms (đủ 120 khung/giây) |
-| GPU 7,7 ms · 4,2 triệu tam giác | GPU 4,1 ms · 2,4 triệu tam giác |
+| Trước tối ưu | Sau tối ưu (v21) | v22 |
+|---|---|---|
+| 11,6 ms/khung, p95 17,3 ms (hay tụt về 60 khung/giây) | 8,3 ms/khung, p95 9,1 ms (đủ 120 khung/giây) | 8,3 ms/khung, p95 8,8 ms |
+| GPU 7,7 ms · 4,2 triệu tam giác | GPU 4,1 ms · 2,4 triệu tam giác | GPU 5,4 ms · 3,2 triệu tam giác (đảo 250 m, 45 xe) |
 
 Những gì đã làm:
 - Hậu kỳ chuyển từ bộ lọc CSS/SVG vào một lượt WebGL.
@@ -82,7 +108,7 @@ Những gì đã làm:
 
 Phương pháp có mười tầng và một vòng đo:
 
-1. **Khung hình và mặt nạ.** Tách 6 khung/giây; che taplo, logo và mọi xe đang chạy (YOLO11m-seg).
+1. **Khung hình, mặt nạ, phơi sáng.** Tách 6 khung/giây; che taplo, logo và mọi xe đang chạy (RT-DETRv2); cân phơi sáng từng khung.
 2. **Hình học camera.** SfM bằng pycolmap, mô hình ống kính OPENCV.
 3. **Neo vào thế giới thật.** Tỉ lệ mét lấy bằng cách khớp đường cong quỹ đạo với tuyến đường trên OpenStreetMap, không giả định từ chiều cao camera.
 4. **Cảnh splat.** Gaussian Splatting (Brush), rồi lọc theo mét qua 9 lớp loại bỏ.
@@ -90,15 +116,20 @@ Phương pháp có mười tầng và một vòng đo:
    - Mặt đường ghép từ chính video.
    - Dải phân cách mặt cắt chữ F, vân nướng từ video.
    - Mép nhựa/cỏ và bìa rừng đo trên dữ liệu.
-6. **Xe thật.** Nhận dạng, bám vết, chiếu tia xuống mặt đường. Không sinh thêm xe nào.
-7. **Sinh bù có kiểm soát.** Rừng chỉ lấp phía sau rừng thật dựng từ video, và tắt được.
+6. **Xe thật.** Nhận dạng (RT-DETRv2), bám vết, chiếu tia xuống mặt đường, cổng tốc độ hợp lý. Không sinh thêm xe nào.
+7. **Sinh bù có kiểm soát.** Rừng chỉ lấp phía sau rừng thật dựng từ video, và tắt được. Trời ghép từ video; ngoài vùng video từng thấy mới vẽ bằng shader.
 8. **Trình xem.** three.js + Spark, hậu kỳ một lượt, bộ điều tốc.
-9. **Vòng đo.** Ảnh dựng ở đúng tư thế camera thật so với khung gốc; tham số được quét và chỉ giữ khi chỉ số tăng.
+9. **Vòng đo.** Ảnh dựng ở đúng tư thế camera thật so với khung gốc **chưa từng được học**; PSNR, SSIM, LPIPS, chập chờn; tham số được quét và chỉ giữ khi chỉ số tăng.
 10. **Đóng gói và cổng kiểm.** Tốc độ suy ra hợp lý, PSNR không dưới ngưỡng, mỗi tệp ≤ 15 MB.
 
 Tài liệu:
-- [`docs/METHOD.md`](docs/METHOD.md): phương pháp đầy đủ, gồm thông số, cổng kiểm, 16 bài học, danh sách kiểm và lộ trình chạy một lèo.
+- [`docs/METHOD.md`](docs/METHOD.md): phương pháp đầy đủ, gồm thông số, cổng kiểm, 22 bài học, danh sách kiểm và lộ trình chạy một lèo.
 - [`docs/method.html`](docs/method.html): bản sơ đồ tương tác.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): tệp nào sinh ra tệp nào, chỗ nào dễ vỡ.
+- [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md): nhật ký thực nghiệm, gồm cả hướng đã bỏ.
+- [`docs/decisions.md`](docs/decisions.md): các quyết định có hệ quả lâu dài và vì sao.
+- [`docs/STATUS.md`](docs/STATUS.md): đã xong, đang dở, rủi ro.
+- [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md): giấy phép của mọi thành phần bên thứ ba.
 
 ![Mặt cắt ngang: ai đứng trước ai](docs/img/mat_cat_ngang.png)
 
@@ -160,19 +191,20 @@ reality-view/
 
 ## Giới hạn hiện tại
 
-- **Khoảng cách ngang lệch.** Nghi do méo ống kính chưa khử: phép khớp ảnh cho camera cao 0,95 m so với giả định 1,45 m. Ở vài góc, dải phân cách trông hơi cao.
+- **Khoảng cách ngang lệch.** Phép khớp ảnh cho camera cao 0,7–0,95 m so với giả định 1,45 m. Đã khử méo ống kính: không đổi. Nghi phạm hiện tại là tiêu cự SfM (xem bốn phát hiện ở trên).
 - **Rừng sau bìa là sinh bù**, không phải đo. Nó tắt được bằng nút Rừng dựng bù.
-- **Xe ngược chiều.** Tốc độ dùng giá trị mặc định −86 km/h, vì dải phân cách che phần dưới xe. Một xe tải trắng ngược chiều ở giây 54 bị sót.
+- **Xe ngược chiều.** Tốc độ dùng giá trị mặc định −86 km/h khi không khớp được, vì dải phân cách che phần dưới xe. (Xe tải trắng ở giây 54, bị sót ở v21, đã có từ v22.)
 - **Ánh sáng đóng băng** theo lúc quay; xe là mô hình có sẵn, đổi màu theo màu đo được.
 - **Hiệu năng mới đo trên một máy thật** (M1 Max). Bộ điều tốc mới kiểm trên máy giả lập.
 - **Dựng cảnh chưa thời gian thực.** Phần xem thì đã thời gian thực.
+- **Đảo thực tại 250 m** cho điểm cao hơn nhưng nhìn từ trên cao thấy mép cảnh nhiễu hơn. `?br=74` để xem kiểu cũ.
 
 ## Lộ trình đề xuất
 
 | Giai đoạn | Nội dung | Kết quả kiểm được |
 |---|---|---|
 | 1 · Chạy một lèo | Tự động hoá các bước còn chỉnh tay (vùng cắt, độ lệch thời gian, chọn mô hình camera, quét tham số); báo cáo tự sinh sau mỗi lần chạy | Từ video tới trang đã đăng không cần người canh; thời gian máy dưới 1 giờ |
-| 2 · Chất lượng | Khử méo ống kính; ước độ cao camera từ ảnh; dữ liệu độ sâu khi huấn luyện; nhiều lượt chạy, nhiều làn trên cùng tuyến | PSNR > 20 dB toàn ảnh trên cùng bộ đo |
+| 2 · Chất lượng | Cố định tiêu cự từ ước lượng độc lập rồi dựng lại; ước độ cao camera từ bề rộng làn; dữ liệu độ sâu khi huấn luyện; nhiều lượt chạy, nhiều làn trên cùng tuyến | Đã đạt 22,1 dB trên khung giữ lại (mục tiêu cũ 20 dB). Mục tiêu mới: bằng splat thuần (24,8 dB) mà giữ LPIPS ≤ 0,375 |
 | 3 · Gần thời gian thực | Tách cảnh tĩnh (dựng trước từ nhiều lượt) khỏi vật động (định vị camera trong bản đồ + nhận dạng xe mỗi khung); thử mạng Gaussian dựng một lượt trên GPU rời | Ước tính 30–50 ms/khung, độ trễ 0,1–0,2 s trên máy có GPU mạnh (cần đo) |
 
 Ước tính với máy Apple mạnh nhất hiện nay (Mac Studio M5 Ultra): dựng lại đoạn này mất khoảng 15–25 phút máy chạy. Con số này chưa đo.
@@ -186,5 +218,6 @@ reality-view/
   - ca 02: một video quay cao tốc Phan Thiết – Dầu Giây.
   
   Chỉ dùng cho nghiên cứu. Video ca 02 không có trong kho; khung hình thu nhỏ trong `viewer/` chỉ để so sánh.
-- **Tài sản:** Ferrari 458 Italia (vicent091036, ví dụ của three.js), Car Concept (Eric Chadwick / Khronos, CC BY 4.0), ez-tree (Daniel Greenheck, MIT), Spark (World Labs, MIT), three.js r180 (MIT), Brush (Apache-2.0), OpenStreetMap (© những người đóng góp OpenStreetMap, ODbL).
+- **Tài sản:** Ferrari 458 Italia (vicent091036, ví dụ của three.js), Car Concept (Eric Chadwick / Khronos, CC BY 4.0), ez-tree (Daniel Greenheck, MIT), Spark (World Labs, MIT), three.js r180 (MIT), Brush (Apache-2.0), RT-DETRv2 (Apache-2.0), LPIPS (BSD-2), MapAnything bản Apache (chỉ dùng để kiểm tỉ lệ), OpenStreetMap (© những người đóng góp OpenStreetMap, ODbL). Đầy đủ: [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md).
+- **Ý tưởng tham khảo:** một số kỹ thuật đo và dựng của vòng v22 học từ [open-reality-view](https://github.com/niconielsen32/open-reality-view) (PolyForm Noncommercial). Không chép mã; mọi mã tương ứng viết lại từ đầu.
 - **Thực hiện:** Nguyễn Cảnh Lâm ([@nclamvn](https://github.com/nclamvn)) cùng Claude (Anthropic).

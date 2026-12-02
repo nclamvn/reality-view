@@ -56,6 +56,27 @@
    16.92,
    0.751,
    22.01
+  ],
+  [
+   "v22",
+   "cân phơi sáng, trời ghép từ video theo đoạn, đảo thực tại 250 m, xe RT-DETR, splat học lại",
+   22.8,
+   0.822,
+   22.18
   ]
- ]
+ ],
+ "_mo_ta_giu_lai": "Từ v22: điểm chính thức đo trên chính 5 khung đó nhưng ở bản dựng KHÔNG dùng các khung có chỉ số chia hết cho 10 (Brush --eval-split-every 10, HOLDOUT=10 cho mặt đường, dải phân cách, trời). Cột: phiên bản, PSNR toàn ảnh, SSIM, PSNR mặt đường, LPIPS-VGG toàn ảnh.",
+ "giu_lai": [
+  [
+   "v22",
+   22.11,
+   0.798,
+   20.98,
+   0.375
+  ]
+ ],
+ "lpips_khung_hoc": {
+  "v21": 0.461,
+  "v22": 0.366
+ }
 }

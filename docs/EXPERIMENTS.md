@@ -1,0 +1,135 @@
+# Nhật ký thực nghiệm
+
+Ghi mọi thay đổi đã đo, kể cả thay đổi bị bỏ. Một hướng đã thử và thất bại có giá trị ngang một hướng thành công: nó cho người sau biết đừng đi lại.
+
+Cách đo, trừ khi ghi khác: 5 khung (40, 120, 200, 280, 360), camera ảo đặt đúng tư thế camera thật, 800×450, bỏ vùng có xe. PSNR theo dB (cao là tốt), LPIPS-VGG (thấp là tốt). Từ v22 có thêm hai thước đo: điểm trên **khung giữ lại** (không có trong dữ liệu học) và **chập chờn theo thời gian** so với sàn của video thật.
+
+## Các vòng trước (v12–v21)
+
+| Bản | Thay đổi | PSNR toàn ảnh | PSNR mặt đường | Kết luận |
+|---|---|---|---|---|
+| v12 | splat + lưới mặt đường đầu tiên | 12,97 | 14,30 | mốc |
+| v13 | dải phân cách đo từ video, cắt mép cỏ, lọc splat lem | 14,66 | 15,42 | giữ |
+| v14 | rừng sinh bù lùi sau rừng thật 9 m | 15,82 | 15,42 | giữ. Rừng sinh bù đặt sát mép che mất rừng thật dựng từ video |
+| v16 | sửa khung ảnh cây xa, vách rừng, hệ số chiều cao 0,78 | 15,90 | 15,41 | giữ |
+| v19 | sửa bẫy hệ màu của shader mặt đường | 16,77 | 20,47 | giữ. Ngưỡng màu viết theo sRGB trong khi shader nhận giá trị tuyến tính |
+| v20 | chỉnh màu trời và độ sáng nhựa theo video | 16,91 | 21,99 | giữ |
+| v21 | kho mã sạch, chạy lại từ đầu bằng `make post` | 16,92 | 22,01 | giữ. Trùng v20 tới từng byte ở các tệp dữ liệu |
+
+## Hướng đã bỏ ở các vòng trước
+
+| Hướng | Vì sao bỏ |
+|---|---|
+| Hậu kỳ bằng `copyFramebufferToTexture` kèm MSAA | Tốn gấp đôi thời gian khung trên M1 Max. Thay bằng render target 8 bit đánh dấu XR (decisions Q4) |
+| MSAA 4× trên màn Retina | Splat tốn gấp đôi vì trộn màu trên từng mẫu, mà màn mật độ cao đã đủ mịn. Chỉ bật khi tỉ lệ điểm ảnh < 1,5 |
+| Rừng sinh bù đặt sát bìa rừng thật | Che splat thật. Lùi 9 m (v14) |
+| Chế độ so sánh khoá camera theo video | Chủ dự án muốn cảnh dựng vẫn xoay, zoom được. Chuyển phép so điểm ảnh sang công cụ đo (decisions Q5) |
+| `python -m http.server` để xem cục bộ | Không hỗ trợ Range nên video không tua được. Thay bằng `tools/serve.js` |
+
+## Vòng v22: nâng cấp theo bài học từ open-reality-view
+
+Mỗi dòng đổi một thứ so với dòng trước nó, trừ khi ghi khác. Splat ở các dòng v22r…v22sky vẫn là splat cũ (học trên ảnh chưa cân phơi sáng); splat mới vào từ dòng v22.
+
+| Bản | Thay đổi | PSNR toàn ảnh | PSNR mặt đường | PSNR trời | LPIPS toàn ảnh | Kết luận |
+|---|---|---|---|---|---|---|
+| v21 | mốc (đo lại kèm LPIPS) | 16,92 | 22,01 | 15,73 | 0,461 | |
+| v22r | mặt đường và dải phân cách ghép từ ảnh đã cân phơi sáng, trộn theo độ sắc (SHARP=2) | 16,80 | 20,57 | 15,73 | 0,465 | xấu đi; xem hai dòng sau để tách nguyên nhân |
+| v22rx | như trên, trang xem nhân lại phơi sáng từng khung | 16,80 | 21,23 | 15,63 | 0,463 | phơi sáng gỡ được 0,7 dB mặt đường |
+| v22s0 | trung vị thay cho trộn theo độ sắc (SHARP=0) + toàn cảnh trời một tấm | 19,51 | 22,02 | 24,80 | 0,420 | giữ trung vị. Trời nhảy vọt nhưng mây nhoè (xem dưới) |
+| v22sky | trời theo đoạn 6 s thay cho một tấm | 20,04 | 22,02 | 28,43 | 0,379 | giữ. Mây giữ hình dạng; điểm trời trên khung học còn lẫn rò dữ liệu |
+
+Ghi chú:
+
+- **Trộn theo độ sắc (SHARP=2) bị bỏ.** Ảnh ghép sắc hơn 12% (phương sai Laplace 93 → 105) nhưng PSNR mặt đường giảm 0,8 dB và LPIPS mặt đường tăng 0,410 → 0,433. Nguyên nhân hợp lý: khung gần nhất có độ phân giải cao nhất nhưng cũng nhoè chuyển động nhiều nhất dọc hướng chạy, và lệch đăng ký giữa các khung làm ảnh sắc trả giá nặng hơn ảnh mờ. Vệt kéo dài dọc tuyến đến từ chính video (xe chạy 30 m/s, mặt đường gần trôi nhanh trong khung), không phải từ cách ghép.
+- **Trời một tấm làm mây nhoè.** Mây cách vài km nên lệch thị sai rõ sau 2 km đường; cộng mọi khung thì mây chồng nhiều vị trí. PSNR thích ảnh mờ nên điểm vẫn cao. Chia thành 11 đoạn 6 s, trang xem trộn hai đoạn gần nhất theo thời gian: mây giữ được hình dạng của video.
+- **Rò dữ liệu.** Các dòng trên đều đo trên khung có trong dữ liệu ghép trời và mặt đường. Điểm khách quan ở mục khung giữ lại.
+
+## Khung giữ lại
+
+Brush học với `--eval-split-every 10`: 40 khung có chỉ số chia hết cho 10 không được học (đã kiểm bằng tên ảnh Brush xuất ra: `f_0001`, `f_0011` … `f_0391`). `make holdout` dựng thêm mặt đường, dải phân cách và trời không dùng các khung này. Năm khung đo cũ (40, 120, 200, 280, 360) đều thuộc nhóm giữ lại nên số đo so được với lịch sử.
+
+| Bản (khung giữ lại) | Thay đổi | PSNR toàn ảnh | PSNR cây | PSNR trời | LPIPS toàn ảnh | Kết luận |
+|---|---|---|---|---|---|---|
+| splat thuần của Brush | ảnh Brush tự dựng ở 5 khung giữ lại, so với ảnh đã cân phơi sáng | 24,79 | 25,38 | 25,57 | 0,404 | trần tham chiếu: splat học được nhiều hơn trang xem đang thể hiện |
+| v22_ho | trang xem, lọc splat lơ lửng FLOAT_N=4, đảo 74 m | 18,28 | 14,25 | 28,78 | 0,401 | lọc lơ lửng làm mất mảng cây |
+| v22ho_a | như trên, bỏ lọc lơ lửng | 19,99 | 16,55 | 27,41 | 0,388 | |
+| v22ho_b | tắt hẳn đảo thực tại và sương | 21,70 | 21,21 | 22,52 | 0,416 | cây +4,7 dB, nhưng trời lộ splat xa nhiễu (LPIPS trời 0,30 → 0,39) |
+| v22ho_c | như b, tắt rừng sinh bù | 21,66 | 20,92 | 22,76 | 0,409 | |
+| v22ho_d | đảo 150 m, tắt rừng sinh bù | 20,81 | 17,64 | 27,33 | 0,375 | |
+| v22ho_e | đảo 250 m, tắt rừng sinh bù | 21,77 | 19,47 | 26,68 | 0,375 | |
+| v22ho_f | đảo 250 m, có rừng sinh bù (mặc định mới) | 22,12 | 20,13 | 26,41 | 0,381 | giữ. PSNR tốt nhất; LPIPS kém bản e 0,006 |
+| **v22b_ho** | **như f, sửa lỗi đo vệt sáng trên dải phân cách (xem dưới)** | **22,11** | 20,18 | 26,41 | **0,375** | **điểm chính thức v22** |
+
+Phát hiện quan trọng nhất của vòng này: **splat không kém, trang xem đang giấu bớt nó.** Đặt cảnh splat chưa lọc vào trang xem, tắt sương và nền, màu cây khớp ảnh Brush tới từng mức xám (55/62/41 so với 57/63/42). Thứ kéo điểm xuống là "đảo thực tại": quả cầu bán kính 86 m quanh xe làm mờ dần mọi splat bên ngoài để giấu phần xa nhiễu. Quả cầu đó che gần hết hàng cây hai bên khi nhìn dọc tuyến. Nới lên 250 m lấy lại 2,1 dB trên khung giữ lại.
+
+So khung học với khung giữ lại (cùng cấu hình mặc định mới): xem bảng tổng kết cuối tệp.
+
+Lỗi đo phát hiện khi nhìn ảnh: bản giữ khung có một vệt sáng dọc trên dải phân cách ở cùng chỗ trong mọi khung đo. Nguyên nhân: bước 09 thay khung giữ lại bằng khung *sau* nó (xe đã tiến 5 m), nên đoạn bê tông chỉ khung giữ lại nhìn thấy không còn mẫu nào và nhận màu dự phòng. Sửa: thay bằng khung *trước* nó. Lỗi này chỉ có ở bản giữ khung và làm điểm khách quan thấp đi chứ không cao lên. Sau khi sửa (v22b_ho): PSNR gần như không đổi (22,12 → 22,11) nhưng LPIPS 0,381 → 0,375, vùng nhà/bê tông 20,80 → 21,45 dB; mặt đường giảm 21,56 → 20,98 dB vì khung thay thế ở xa hơn 5 m.
+
+## Hình học camera
+
+| Thử | Kết quả | Kết luận |
+|---|---|---|
+| Áp méo ống kính OPENCV (k1 = 0,0084, k2 = −0,029) khi chiếu vào khung | Méo tối đa ~2% ở góc ảnh. `fitgeo`: độ cao camera 0,95 → 0,90 m, điểm khớp vạch đứt 14,9 → 14,6 | Không phải nguyên nhân lệch độ cao. Vẫn giữ trong bước 05, 09, 10b cho đúng hình học |
+| Tinh chỉnh lại SfM với điểm ảnh vuông (SIMPLE_RADIAL, fx = fy) thay cho OPENCV (fx = 860, fy = 1021) | Lỗi chiếu lại 0,4529 px so với 0,4536 px: dữ liệu không phân biệt được hai mô hình. `fitgeo` trên mô hình vuông: điểm khớp vạch đứt 46,2 so với 14,9 | Tỉ lệ fy/fx = 1,19 không do dữ liệu quyết định; camera thật gần như chắc chắn có điểm ảnh vuông. Lần dựng lại kế tiếp nên dùng SIMPLE_RADIAL (cần học lại splat) |
+| Mở rộng lưới tìm độ cao camera của `fitgeo` xuống 0,5 m | Cực trị chuyển chỗ (0,95 → 0,70 m trên mô hình cũ, vạch đứt −1,45 → −2,95 m) | `fitgeo` có nhiều cực trị cục bộ, chưa đủ tin để kết luận độ cao camera. Cần mốc đo độc lập (bề rộng làn chuẩn 3,75 m) |
+
+## Lọc splat lơ lửng
+
+Ý tưởng: splat đứng một mình giữa không trung (ít hàng xóm trong bán kính nới theo khoảng cách) là bóng ma. Thử `FLOAT_N=4`, bán kính 0,35 m + 2,5% khoảng cách tới tuyến, chỉ xét splat cao hơn mặt đường 0,6 m.
+
+| Thử | Splat bị bỏ | PSNR cây (2 khung giữ lại, chỉ splat) | Kết luận |
+|---|---|---|---|
+| không lọc | 0 | 11,77 | |
+| FLOAT_N=4 | 55.494 (9% số còn lại) | 7,42 | **bỏ.** Splat bị bỏ có trung vị cạnh lớn 1,2 m và độ đục 0,07: đó là các vệt lớn mờ tạo nên khối tán cây khi nhìn từ xa, không phải bóng ma |
+
+Mã vẫn giữ (`FLOAT_N`, mặc định 0) để thử với ngưỡng khác, ví dụ chỉ xét splat nhỏ.
+
+## Nhận dạng xe không AGPL
+
+| | YOLO11m + ByteTrack (cũ) | RT-DETRv2 + bộ bám vết tự viết (mới) |
+|---|---|---|
+| Giấy phép | AGPL-3.0 | Apache-2.0 + mã dự án |
+| Hộp xe trung bình mỗi khung | 0,48 | 1,80 |
+| Vết bám được / dài ≥ 1 s | 6 / 5 | 57 / 29 |
+| Xe lên trang xem (cùng chiều + ngược chiều) | 3 + 9 = 12 | 15 + 30 = 45 |
+| Xe tải trắng ngược chiều giây 54 | sót | có (vết 10043, 53,7–55,0 s) |
+| Thời gian trên CPU 2 luồng | vài phút | ~10 s/khung, ~70 phút cho 400 khung |
+
+Đã xem tay một tờ ảnh cắt 33 hộp ở 8 khung: phần lớn là xe thật (xe khách, xe tải, xe con xa, xe bán tải sau dải phân cách). Nhận nhầm thấy được: giá long môn trên cao (vết 37, 43). Bước 15 thêm cổng hợp lý: vết cùng chiều dưới 40 km/h và vết ngược chiều khớp tốc độ dưới 30 km/h bị bỏ (3 vết).
+
+## Chập chờn theo thời gian
+
+16 khung liền nhau (120–135, 2,7 s), 15 cặp. Phần trăm điểm ảnh lệch > 10/255 sau khi nắn khung trước theo luồng quang học; "vượt sàn" là phần chênh so với chính video thật.
+
+| Bản | Xa: dựng / thật / vượt sàn | Gần: dựng / thật / vượt sàn |
+|---|---|---|
+| v21 | 4,86 / 5,28 / −0,42 | 12,47 / 15,42 / −2,95 |
+| v22 | 4,48 / 5,28 / −0,80 | 11,25 / 15,42 / −4,17 |
+
+Cả hai bản đều "êm" hơn video thật: ảnh dựng mịn hơn, không có nhiễu cảm biến và nhoè chuyển động thay đổi theo khung. Chỉ số chưa bắt được hiện tượng splat bật tắt khi sắp xếp, vì trình duyệt không màn hình chờ 3,5 s mỗi khung cho splat sắp xếp xong. Muốn đo cái đó cần quay màn hình khi phát thời gian thực trên máy thật.
+
+## Kiểm tỉ lệ mét độc lập bằng MapAnything
+
+MapAnything bản Apache-2.0 (`facebook/map-anything-apache`), chạy CPU, 6 khung (120, 125 … 145) ở 518×294, 64 s.
+
+| Đại lượng | MapAnything | Dự án | Kết luận |
+|---|---|---|---|
+| Quãng đường khung 120 → 145 | 125,82 m | 125,79 m (neo OSM) | **khớp tới 0,03%.** Tỉ lệ mét từ hồ sơ góc quay OSM đúng |
+| fx / fy | 0,997 | 0,842 (OPENCV) | điểm ảnh vuông |
+| Tiêu cự quy về 1600 px | ~1237 | 860 (fx) | lệch 44%. Ứng viên số một cho lỗi lệch ngang; cần dựng lại SfM với tiêu cự cố định để kiểm |
+| Độ cao camera trên mặt đường | không tin được | | vùng dưới khung là phản chiếu taplo; cần chọn vùng mặt đường theo mặt nạ |
+
+Đã thử tinh chỉnh lại mô hình hiện có với tiêu cự cố định 1237: bó điều chỉnh phân kỳ vì cấu trúc 3D đang khớp với tiêu cự cũ. Phải dựng lại SfM từ đầu với tiêu cự cố định.
+
+## Bảng tổng kết v22
+
+| Thước đo | v21 | v22 |
+|---|---|---|
+| PSNR khung học | 16,92 | 22,80 |
+| LPIPS khung học | 0,461 | 0,366 |
+| PSNR khung giữ lại | chưa đo | 22,11 |
+| LPIPS khung giữ lại | chưa đo | 0,375 |
+| Khung hình trên M1 Max, 3338×1792 | 8,3 ms, GPU 4,1 ms | 8,3 ms, GPU 5,4 ms |
+| Chập chờn gần, vượt sàn video | −2,95 | −4,17 |
+| Xe phát lại | 12 | 45 |

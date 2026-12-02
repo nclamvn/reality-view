@@ -4,7 +4,7 @@ nên dùng bề ngang hộp (xe con 1,8 m, xe tải/khách 2,5 m) để suy kho�
 dấu tốc độ cho biết cùng chiều hay ngược chiều; vị trí ngang lấy trung vị rồi gán vào làn gần nhất."""
 import json, numpy as np
 from scipy.spatial import cKDTree
-A = json.load(open('viewer/align.json')); C = A['cam']; F = A['frames']; RJ = json.load(open('viewer/road.json')); import os; T = json.load(open(os.environ.get('TR', 'work/seg/tracks_c12.json'))); FPS = 6; CAMH = 1.45
+A = json.load(open('viewer/align.json')); C = A['cam']; F = A['frames']; RJ = json.load(open('viewer/road.json')); import os; T = json.load(open(os.environ.get('TR', 'work/seg/tracks_rtdetr.json'))); FPS = 6; CAMH = 1.45
 P = np.array([f['p'] for f in F]); FW = np.array([f['fwd'] for f in F]); UP = np.array([f['up'] for f in F]); RT = np.cross(FW, UP)
 cum = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, [0, 2]], axis=0), axis=1))]; u = np.arange(0, cum[-1], 0.25); Tp = np.stack([np.interp(u, cum, P[:, k]) for k in range(3)], 1)
 # kéo dài quỹ đạo 300 m về hai đầu (thẳng theo hướng đầu/cuối) để xe ở xa phía trước điểm cuối vẫn có toạ độ quãng đường đúng
@@ -94,6 +94,11 @@ for g in groups:
     b = float(np.median(s_ - k * t_)); cls = [q[2] for q in g]; rgbs = [q[4] for q in g if sum(q[4])]; rgb = np.median(np.array(rgbs), 0).astype(int).tolist() if rgbs else [200, 200, 200]
     kind = 'truck' if np.median([q[6] for q in g]) > 0.45 else 'car'   # phần nhô trên dải phân cách: xe tải cao (hộp gần vuông), xe con thấp (hộp dẹt)
     out.append(dict(id=10000 + len(out), kind=kind, dir='O', lane=1 if kind == 'truck' else 0, lat=-12.9 if kind == 'truck' else -9.3, lat_meas=None, rgb=rgb, t0=round(float(t_.min()), 2), t1=round(float(t_.max()), 2), v=round(float(k), 2), b=round(b, 2), n=len(g), h=0, zmin=0, zmax=0, frames=[q[5] for q in g]))
+# cổng hợp lý: vết cùng chiều chạy dưới 40 km/h trên cao tốc gần như chắc là vật đứng yên bị nhận nhầm (giá long môn, biển báo trên cao);
+# vết ngược chiều có mã mà tốc độ khớp được dưới 30 km/h là khớp hỏng (xe bị dải phân cách che), để nhóm gom tay bên dưới đảm nhận
+bad = [r for r in out if r['id'] < 10000 and ((r['dir'] == 'S' and r['v'] * 3.6 < 40) or (r['dir'] == 'O' and abs(r['v']) * 3.6 < 30))]
+if bad: print('bỏ vết phi lý:', ', '.join(f"{r['id']} ({r['dir']}, {r['v'] * 3.6:.0f} km/h)" for r in bad))
+out = [r for r in out if r not in bad]
 # bỏ vết chiều ngược trùng với nhóm vừa gom (vết có mã nhưng cùng thời điểm)
 O_new = [r for r in out if r['id'] >= 10000]
 out = [r for r in out if r['id'] >= 10000 or not (r['dir'] == 'O' and any(abs(r['t0'] - q['t0']) < 1.5 for q in O_new))]

@@ -2,7 +2,7 @@
 
 **Dựng lại một đoạn đường thật thành không gian 3D đi lại được trên trình duyệt, từ duy nhất một video camera hành trình, rồi chứng minh độ giống bằng số đo.**
 
-Phiên bản 1.1 · tháng 12/2026 · đúc kết từ hai POC: phố Hoàng Hoa Thám (Hà Nội) và cao tốc Phan Thiết – Dầu Giây (đoạn Xuân Quế, Đồng Nai, 2 km).
+Phiên bản 1.2 · tháng 12/2026 · đúc kết từ hai POC: phố Hoàng Hoa Thám (Hà Nội) và cao tốc Phan Thiết – Dầu Giây (đoạn Xuân Quế, Đồng Nai, 2 km).
 
 ---
 
@@ -12,8 +12,8 @@ Phiên bản 1.1 · tháng 12/2026 · đúc kết từ hai POC: phố Hoàng Hoa
 |---|---|
 | **Đầu vào** | 1 video quay qua kính lái (60–90 s), không cần thông số ống kính, không cần GPS |
 | **Đầu ra** | 1 trang web: cảnh 3D (Gaussian Splatting + lưới đo được), xe thật chạy lại đúng vị trí, camera ảo bám đuôi, chế độ so sánh trên dưới với video gốc |
-| **Thước đo** | Đặt camera ảo đúng vị trí camera thật, chụp ảnh dựng, so với khung video: PSNR, SSIM, SSIM thô, khớp cạnh, theo vùng (đường, cây, nhà, trời) |
-| **Kết quả POC cao tốc** | PSNR 12,97 → 16,91 dB · SSIM 0,686 → 0,750 · mặt đường 14,30 → 21,99 dB · 120 khung/giây trên M1 Max ở 3338×1792 điểm ảnh |
+| **Thước đo** | Đặt camera ảo đúng vị trí camera thật, chụp ảnh dựng, so với khung video **không có trong dữ liệu học**: PSNR, SSIM, SSIM thô, khớp cạnh, LPIPS, theo vùng (đường, cây, nhà, trời); thêm chỉ số chập chờn theo thời gian so với sàn của video thật |
+| **Kết quả POC cao tốc** | Trên khung giữ lại (v22): PSNR 22,11 dB · SSIM 0,798 · LPIPS 0,375. Lịch sử trên khung học: 12,97 → 16,92 dB (v21). 120 khung/giây trên M1 Max ở 3338×1792 điểm ảnh |
 | **Thời gian dựng hiện tại** | Vài giờ, trong đó phần lớn là huấn luyện splat và các bước còn làm tay. Mục 9 là bản nâng cấp để chạy một lèo |
 
 ### Bảy nguyên tắc
@@ -84,7 +84,8 @@ Mỗi tầng có **đầu vào, đầu ra, cổng kiểm**. Không qua cổng th
   `ffmpeg -ss <bắt đầu> -i in.mov -vf "fps=6,crop=3456:1944:0:112,scale=1600:900" -q:v 2 images/f_%04d.jpg`
 - **Ghi lại độ lệch thời gian** giữa video gốc và khung số 1. POC cao tốc: 3,567 s. Tìm bằng tương quan chuẩn hoá ảnh xám nửa dưới khung (NCC 0,999).
 - Mặt nạ tĩnh (`static_mask.png`): phản chiếu taplo trên kính, logo kênh, mép dưới.
-- Mặt nạ động (`02_masks.py`): YOLO11m-seg che mọi xe, người. Trên cao tốc, thứ gì có bánh là đang chạy.
+- Mặt nạ động (`02_masks.py`): RT-DETRv2 (Apache-2.0) che hộp mọi xe, người. Trên cao tốc, thứ gì có bánh là đang chạy. YOLO11m-seg che sát hình xe hơn nhưng theo AGPL-3.0; chỉ còn là tuỳ chọn `DET=yolo`.
+- **Cân phơi sáng** (`03b_exposure.py`): camera tự chỉnh phơi sáng. Ước lượng hệ số từng khung bằng luồng quang học giữa hai khung liền nhau (trung bình cắt của log tỉ số sáng trên điểm tĩnh, 70% giữa khung), cộng dồn. Ghi bản ảnh đã cân về một mức chung để huấn luyện và ghép; trang xem nhân lại hệ số của khung đang phát. POC cao tốc: camera tối đi 24% khi ra khỏi rừng ở giây 57–63.
 
 **Đầu ra.** `images/*.jpg`, `masks/*.png` (trắng = dùng, đen = bỏ).
 
@@ -103,7 +104,8 @@ Mỗi tầng có **đầu vào, đầu ra, cổng kiểm**. Không qua cổng th
 
 **Cổng kiểm.**
 - ≥ 95% khung được dựng trong một mô hình duy nhất.
-- Tiêu cự hợp lý với góc nhìn. Bài học: SIMPLE_RADIAL cho fx ≈ 1993, sai; OPENCV cho fx 860 / fy 1021 là đúng, kiểm bằng khớp góc quay với bản đồ.
+- Tiêu cự hợp lý với góc nhìn. Bài học: SIMPLE_RADIAL dựng từ đầu cho fx ≈ 1993, sai. OPENCV cho fx 860 / fy 1021, tỉ lệ khớp góc quay với bản đồ tốt.
+- **Cảnh báo (v22):** chuyển động tiến thẳng làm tiêu cự kém xác định. Tinh chỉnh lại mô hình OPENCV với điểm ảnh vuông cho lỗi chiếu lại 0,4529 px so với 0,4536 px, nghĩa là dữ liệu không quyết định được fy/fx = 1,19. MapAnything (bản Apache) ước fx ≈ fy ≈ 1237 px trên 6 khung, rất nhất quán. Lần dựng kế tiếp nên cố định tiêu cự từ một ước lượng độc lập như vậy rồi mới chạy SfM.
 - Quỹ đạo không gãy, không quay ngược.
 
 ### Tầng 3. Neo vào thế giới thật
@@ -115,6 +117,7 @@ Mỗi tầng có **đầu vào, đầu ra, cổng kiểm**. Không qua cổng th
   Bài học: tỉ lệ suy từ mặt phẳng đường cho tốc độ 191–308 km/h, vô lý.
 - **Quy chiếu địa lý**: Procrustes 2D giữa quỹ đạo (x, z) và tuyến OSM cùng quãng đường.
 - Độ cao mặt đường: camera − 1,45 m (giả định duy nhất còn lại, ghi rõ trong tệp).
+- **Kiểm tỉ lệ độc lập (v22):** MapAnything, một mạng dựng nhiều khung ra hệ mét, cho quãng đường giữa khung 120 và 145 là 125,82 m; neo OSM cho 125,79 m. Lệch 0,03%.
 
 **Đầu ra.** `web/align.json`: ma trận M, tỉ lệ, thông số camera, quỹ đạo từng khung (p, fwd, up), geo, chiều dài.
 
@@ -173,7 +176,8 @@ Splat cho mặt phẳng lớn (mặt đường, tường bê tông) bị nhoè v
 
 ### Tầng 6. Đối tượng động: xe thật
 
-- **Nhận dạng và bám vết**: YOLO11m + ByteTrack. Chạy hai mức tin cậy (0,25 và 0,12) để bắt cả xe xa, xe bị che.
+- **Nhận dạng và bám vết**: RT-DETRv2 `PekingU/rtdetr_v2_r50vd` (Apache-2.0) ở 1248×704, NMS không phân lớp, rồi bộ bám vết hai lượt theo ý ByteTrack (hộp ≥ 0,40 ghép trước, hộp 0,12–0,40 chỉ nối vào vết đang có), dự đoán vị trí bằng vận tốc không đổi. Lưu hộp thô vào `det_rtdetr.json` để chỉnh bộ bám vết mà không nhận dạng lại.
+- **Cổng hợp lý**: vết cùng chiều dưới 40 km/h (giá long môn, biển báo nhận nhầm) và vết ngược chiều khớp tốc độ dưới 30 km/h bị bỏ.
 - **Vị trí 3D**:
   - Xe cùng phía: điểm giữa đáy hộp là chỗ bánh chạm đường; tia từ camera cắt mặt đường.
   - Xe bên kia dải phân cách: bề ngang hộp (xe con 1,8 m, xe tải 2,5 m) cho khoảng cách, rồi cắt với làn bên kia.
@@ -199,6 +203,10 @@ Splat cho mặt phẳng lớn (mặt đường, tường bê tông) bị nhoè v
 ### Tầng 8. Trình xem web
 
 **Ngăn xếp.** three.js 0.180, Spark 2.4 (`SparkRenderer`, `SplatMesh`, `SplatEdit` làm "quả cầu thực tại" mờ dần vào sương), GLTF/Draco. Tất cả tự chứa, không gọi máy chủ ngoài.
+
+**Quả cầu thực tại: bán kính là tham số chất lượng, không chỉ là phong cách.** Bản đầu đặt 86 m để giấu phần xa nhiễu. Đo trên khung giữ lại: splat chưa lọc đặt vào trang xem, tắt sương, khớp màu ảnh của Brush tới từng mức xám; thứ kéo điểm xuống chính là quả cầu, vì nó xoá hàng cây hai bên khi nhìn dọc tuyến. 250 m cho 22,1 dB so với 20,0 dB ở 86 m.
+
+**Trời ghép từ video** (`10b_sky.py`): trời ở xa nên màu chỉ phụ thuộc hướng nhìn. Điểm ảnh trời của mọi khung chiếu vào ảnh trải phương vị × độ cao. Mây cách vài km nên lệch thị sai sau vài trăm mét: chia 11 đoạn 6 s, trang xem trộn hai đoạn gần nhất theo thời gian. Ngoài vùng video từng thấy, trời vẽ bằng shader.
 
 **Chế độ.**
 - *Trình diễn*: 6 chương tự kể, số liệu đếm lên.
@@ -231,6 +239,12 @@ Splat cho mặt phẳng lớn (mặt đường, tường bê tông) bị nhoè v
 - Phím B trên máy thật, qua Chrome của người dùng.
 - Phân loại chỗ nghẽn theo bảng: CPU / điểm ảnh / đỉnh / một nhóm vật.
 
+**Khung giữ lại (từ v22).** Brush học với `--eval-split-every 10` (khung 0, 10, 20 … không được học); ảnh ghép mặt đường, dải phân cách và trời dựng lại với `HOLDOUT=10`. Năm khung đo đều chia hết cho 10, nên lịch sử vẫn so được. Lệnh: `make holdout && make measure-ho`.
+
+**LPIPS-VGG** (`measure/lpips_vgg.py`): khoảng cách cảm nhận, bổ sung cho PSNR vốn ưa ảnh mờ.
+
+**Chập chờn** (`measure/flicker.py`): tỉ lệ điểm ảnh nhảy > 10/255 sau khi nắn khung trước sang khung sau theo luồng quang học, tách xa/gần, trừ đi phần dư của chính video thật.
+
 **Tiến trình POC cao tốc (cùng 5 khung):**
 
 | Phiên bản | Thay đổi chính | PSNR | SSIM | Mặt đường |
@@ -240,7 +254,11 @@ Splat cho mặt phẳng lớn (mặt đường, tường bê tông) bị nhoè v
 | v14 | rừng sinh bù lùi sau rừng thật | 15,82 | 0,711 | 15,42 |
 | v16 | sửa khung ảnh cây, vách rừng, hệ số chiều cao | 15,90 | 0,717 | 15,41 |
 | v19 | sửa bẫy hệ màu mặt đường | 16,77 | 0,748 | 20,47 |
-| v20 | hiệu chỉnh màu trời, độ sáng nhựa theo video | **16,91** | **0,750** | **21,99** |
+| v20 | hiệu chỉnh màu trời, độ sáng nhựa theo video | 16,91 | 0,750 | 21,99 |
+| v21 | kho mã sạch, chạy lại bằng `make post` | 16,92 | 0,751 | 22,01 |
+| v22 | cân phơi sáng, trời ghép từ video, đảo thực tại 250 m, xe RT-DETR | xem bảng dưới | | |
+
+Từ v22, điểm chính thức đo trên khung giữ lại: **PSNR 22,11 dB, SSIM 0,798, LPIPS 0,375** (mặt đường 21,56; cây 20,13; trời 26,41). Chi tiết từng thử nghiệm ở `docs/EXPERIMENTS.md`.
 
 **Hiệu năng (M1 Max, Chrome, 3338×1792):** 11,6 ms (p95 17,3) → 8,3 ms (p95 9,0); GPU 7,7 → 5,5 ms; 4,2 → 2,5 triệu tam giác.
 
@@ -287,6 +305,12 @@ Splat cho mặt phẳng lớn (mặt đường, tường bê tông) bị nhoè v
 | 14 | Video không tua được khi thử | Máy chủ không có `Range` | Máy chủ có `Range` |
 | 15 | Chỉnh màu "điện ảnh" làm xa video | Tương phản/bão hoà tăng | Chỉnh màu theo số đo, giữ trung tính |
 | 16 | Kết quả đo dao động | Splat chưa tải xong trong trình duyệt ngầm | Chờ đủ lâu, đo nhiều khung, chỉ tin khác biệt lớn |
+| 17 | Điểm đẹp nhưng không nói gì về góc nhìn mới | Khung đo nằm trong dữ liệu học | Giữ lại mỗi khung thứ 10 khỏi mọi bước học và ghép |
+| 18 | Cây trong trang xem kém ảnh Brush 8 dB | Quả cầu thực tại 86 m xoá hàng cây xa | Đo splat thuần trong trang xem trước khi đổ lỗi cho splat; nới 250 m |
+| 19 | Lọc splat "lơ lửng" làm thủng tán cây | Vệt lớn mờ là thân tán cây khi nhìn xa, không phải bóng ma | Đo trên khung giữ lại trước khi giữ một bộ lọc |
+| 20 | Trời ghép một tấm mờ, PSNR vẫn tăng | Mây lệch thị sai; PSNR thưởng ảnh mờ | Ghép theo đoạn thời gian; luôn nhìn ảnh và đo cả LPIPS |
+| 21 | Ảnh ghép sắc hơn mà điểm giảm | Khung gần nhất nhoè chuyển động nhất | Giữ trung vị; sắc nét phải đến từ dữ liệu, không từ cách chọn khung |
+| 22 | YOLO bỏ sót xe tải trắng | Bộ nhận dạng yếu với xe bị dải phân cách che | RT-DETRv2: 45 xe so với 12, kèm cổng tốc độ hợp lý |
 
 ---
 
@@ -322,8 +346,8 @@ cases/02-cao-toc-phan-thiet-dau-giay/
 
 ## 8. Giới hạn hiện tại
 
-- **Khoảng cách ngang lệch.** fitgeo cho camera cao 0,95 m so với giả định 1,45 m, nghi do méo ống kính chưa khử. Dải phân cách hơi cao ở vài góc.
-- **Tốc độ xe ngược chiều** mặc định −86 km/h (khó đo khi bị dải phân cách che). Xe trắng ngược chiều ở giây 54 bị sót.
+- **Khoảng cách ngang lệch.** fitgeo cho camera cao 0,7–0,95 m so với giả định 1,45 m. Đã khử méo ống kính: không đổi (0,95 → 0,90 m). Nghi phạm mới là tiêu cự: SfM cho 860 px, MapAnything cho 1237 px.
+- **Tốc độ xe ngược chiều** mặc định −86 km/h khi không khớp được (bị dải phân cách che).
 - **Rừng sau bìa là sinh bù**, không phải đo.
 - **Thời gian dựng** tính bằng giờ, nhiều bước còn làm tay.
 - **Mới đo hiệu năng trên một máy** (M1 Max); bộ điều tốc mới kiểm trên máy giả lập và trình duyệt ngầm.
@@ -408,8 +432,9 @@ extract ─► mask ─┬─► sfm ─► align(osm) ─┬─► splat(train)
 
 ### 9.5. Nâng cấp chất lượng (theo thứ tự lợi ích / công sức)
 
-1. **Khử méo ống kính trước khi dựng lưới** (dùng k1, k2, p1, p2 của OPENCV). Sửa lệch ngang, dải phân cách đúng cao.
-2. **Ước độ cao camera bằng fitgeo** thay cho giả định 1,45 m, đồng bộ cho splat và lưới.
+1. ~~Khử méo ống kính~~ (làm ở v22, không phải nguyên nhân lệch ngang).
+2. **Cố định tiêu cự từ ước lượng độc lập** (MapAnything: ~1237 px, điểm ảnh vuông) rồi chạy lại SfM, căn chỉnh, học splat; so trên khung giữ lại.
+3. **Ước độ cao camera từ mốc đo** (bề rộng làn chuẩn 3,75 m trên ảnh ghép mặt đường) thay cho giả định 1,45 m.
 3. **Splat có độ sâu**: thêm prior độ sâu đơn ảnh (Depth Anything) vào huấn luyện, bớt splat lơ lửng.
 4. **Vân mặt đường độ phân giải cao hơn gần camera** (2 cm) và giữ chi tiết ngang. Vết bánh, ổ gà là thật.
 5. **Bóng đổ của xe và cột** lên mặt đường theo hướng nắng đo từ video.

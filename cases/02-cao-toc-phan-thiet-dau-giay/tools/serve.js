@@ -3,7 +3,7 @@
 // - Hỗ trợ yêu cầu Range để video real.mp4 tua được (python -m http.server không làm việc này).
 // Dùng: node tools/serve.js [cổng=8767]  ·  hoặc require('./serve').start(cổng)
 const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..', 'viewer');
+const ROOT = path.resolve(process.env.RV_ROOT || path.join(__dirname, '..', 'viewer'));   // RV_ROOT: trang xem khác, ví dụ bản giữ khung work/ho/viewer
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp4': 'video/mp4', '.wasm': 'application/octet-stream', '.css': 'text/css' };
 const SKELETON = b => `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body>${b}</body></html>`;
 function start(port = 8767) {

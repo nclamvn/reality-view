@@ -1,6 +1,10 @@
 """Đo độ giống giữa ảnh dựng (camera ảo đặt đúng vị trí camera thật) và khung video gốc. Theo vùng: mặt đường, cây, nhà/vỉa hè, trời. Bỏ qua vùng có xe và người đang chuyển động.
-Chỉ số: PSNR (màu từng điểm), SSIM (cấu trúc mịn), SSIM thô (ảnh thu nhỏ 4 lần: bố cục không gian, hình khối lớn), khớp cạnh (hình dáng: đường viền thân cây, mép nhà, mép đường)."""
+Chỉ số: PSNR (màu từng điểm), SSIM (cấu trúc mịn), SSIM thô (ảnh thu nhỏ 4 lần: bố cục không gian, hình khối lớn), khớp cạnh (hình dáng: đường viền thân cây, mép nhà, mép đường),
+LPIPS-VGG (khoảng cách cảm nhận, thấp là tốt; tắt bằng LPIPS=0).
+Điểm chỉ khách quan khi khung đo không có trong dữ liệu huấn luyện: xem measure/holdout.md."""
 import sys, json, glob, os, numpy as np, cv2
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); USE_LP = os.environ.get('LPIPS', '1') != '0'
+if USE_LP: from lpips_vgg import lpips_map
 from scipy.spatial import cKDTree
 A = json.load(open('viewer/align.json')); C = A['cam']; F = A['frames']; RJ = json.load(open('viewer/road.json')); W, H = 800, 450
 st = np.array(RJ['st']); tr = cKDTree(np.c_[RJ['x'], RJ['z']]); NX, NZ, LO, HI, GY = map(np.array, (RJ['nx'], RJ['nz'], RJ['lo'], RJ['hi'], RJ['y']))
@@ -19,18 +23,18 @@ names = sorted(os.listdir('work/dataset/images')); out = {}
 for var in sys.argv[1:]:
     acc = {}
     for f in sorted(glob.glob(f'work/cmp/{var}/*.png')):
-        i = int(os.path.basename(f)[:-4]); r = cv2.imread(f); r = cv2.resize(r, (W, H), interpolation=cv2.INTER_AREA) if r.shape[:2] != (H, W) else r; gt = cv2.resize(cv2.imread('work/dataset/images/' + names[i]), (W, H), interpolation=cv2.INTER_AREA)
+        i = int(os.path.basename(f)[:-4]); r = cv2.imread(f); r = cv2.resize(r, (W, H), interpolation=cv2.INTER_AREA) if r.shape[:2] != (H, W) else r; gt = cv2.resize(cv2.imread(os.environ.get('GT', 'work/dataset/images') + '/' + names[i]), (W, H), interpolation=cv2.INTER_AREA)
         ok = cv2.resize(cv2.imread('work/dataset/masks/' + names[i][:-4] + '.png', 0), (W, H), interpolation=cv2.INTER_NEAREST) > 127; cl = classes(i, gt); cl['tat_ca'] = np.ones((H, W), bool)
         gr, gg = cv2.cvtColor(r, cv2.COLOR_BGR2GRAY), cv2.cvtColor(gt, cv2.COLOR_BGR2GRAY); sm = ssim_map(gr, gg); r4, g4 = [cv2.resize(x, (W // 4, H // 4), interpolation=cv2.INTER_AREA) for x in (gr, gg)]; sm4 = cv2.resize(ssim_map(r4, g4), (W, H))
-        er, eg = edges(gr.astype(np.float32)), edges(gg.astype(np.float32)); se = ((r.astype(np.float32) - gt.astype(np.float32)) ** 2).mean(2)
+        er, eg = edges(gr.astype(np.float32)), edges(gg.astype(np.float32)); se = ((r.astype(np.float32) - gt.astype(np.float32)) ** 2).mean(2); lp = lpips_map(r, gt) if USE_LP else np.full((H, W), np.nan)
         for k, m in cl.items():
             m = m & ok
             if m.sum() < 800: continue
             a, b = er[m], eg[m]; ec = float(np.corrcoef(a, b)[0, 1]) if a.std() > 1e-3 and b.std() > 1e-3 else 0.0
-            acc.setdefault(k, []).append((-10 * np.log10(se[m].mean() / 65025 + 1e-9), sm[m].mean(), sm4[m].mean(), ec, m.mean()))
+            acc.setdefault(k, []).append((-10 * np.log10(se[m].mean() / 65025 + 1e-9), sm[m].mean(), sm4[m].mean(), ec, m.mean(), lp[m].mean()))
     out[var] = {k: np.mean(v, 0).round(3).tolist() for k, v in acc.items()}
-    print(f'\n== {var} ==   (PSNR dB | SSIM | SSIM thô | khớp cạnh | tỉ lệ diện tích)')
+    print(f'\n== {var} ==   (PSNR dB | SSIM | SSIM thô | khớp cạnh | tỉ lệ diện tích | LPIPS)')
     for k in ('tat_ca', 'duong', 'cay', 'nha', 'troi'):
-        if k in out[var]: p, s, s4, e, ar = out[var][k]; print(f'  {k:7s} {p:6.2f}  {s:5.3f}  {s4:5.3f}  {e:5.3f}  {ar:5.2f}')
+        if k in out[var]: p, s, s4, e, ar, lq = out[var][k]; print(f'  {k:7s} {p:6.2f}  {s:5.3f}  {s4:5.3f}  {e:5.3f}  {ar:5.2f}  {lq:5.3f}')
 old = json.load(open('work/cmp/scores.json')) if os.path.exists('work/cmp/scores.json') else {}; old.update(out)   # gộp với các lần đo trước
 json.dump(old, open('work/cmp/scores.json', 'w'), indent=1)

@@ -105,7 +105,7 @@ code{font:400 .88em var(--mono);background:var(--surface);padding:1px 5px;border
   <div class="stats" role="list">
     <div class="stat" role="listitem"><b>1 video</b><span>66 giây, quay qua kính lái; không thông số ống kính, không GPS</span></div>
     <div class="stat" role="listitem"><b>2 000 m</b><span>cao tốc Phan Thiết – Dầu Giây, neo vào OpenStreetMap, sai số góc 0,77°</span></div>
-    <div class="stat" role="listitem"><b>12,97 → 16,91 dB</b><span>PSNR so với video ở đúng tư thế camera <i>(SSIM 0,686 → 0,750)</i></span></div>
+    <div class="stat" role="listitem"><b>22,11 dB</b><span>PSNR trên khung chưa từng được học, v22 <i>(LPIPS 0,375; khung học: 12,97 → 22,80 dB)</i></span></div>
     <div class="stat" role="listitem"><b>8,3 ms</b><span>mỗi khung hình trên M1 Max, 3338×1792 điểm ảnh <i>(trước 11,6 ms)</i></span></div>
   </div>
 </header>
@@ -145,7 +145,7 @@ code{font:400 .88em var(--mono);background:var(--surface);padding:1px 5px;border
       <rect class="b-real" x="182" y="250" width="150" height="76" rx="10"/>
       <text class="tn" x="196" y="270">01</text>
       <text class="t" x="196" y="290">Khung &amp; mặt nạ</text>
-      <text class="ts" x="196" y="308">6 khung/s · YOLO11-seg</text>
+      <text class="ts" x="196" y="308">6 khung/s · RT-DETRv2</text>
       <!-- 2 -->
       <rect class="b-real" x="372" y="250" width="150" height="76" rx="10"/>
       <text class="tn" x="386" y="270">02</text>

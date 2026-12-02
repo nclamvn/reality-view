@@ -17,7 +17,7 @@ if cmd == 'align':
     # liền mạch: vị trí camera so với trung vị trượt 11 khung. Ca 03 lần đầu nhảy 4,4 m theo chiều đứng ở khung 140–148 (xe tải che sát, mặt nạ bỏ gần nửa khung):
     # SfM vẫn "đủ khung" nhưng hai nửa quỹ đạo lệch nhau; xe ảo chui xuống mặt đường. Chữa: thêm khung dày ở đoạn đó (03_sfm.py EXTRA=)
     from scipy.ndimage import median_filter
-    sm = np.stack([median_filter(P[:, k], 11, mode='nearest') for k in range(3)], 1); dev = np.linalg.norm(P - sm, axis=1); jm = float(os.environ.get('JUMP_MAX', 1.0))
+    sm = np.stack([median_filter(P[:, k], 11, mode='nearest') for k in range(3)], 1); dev = np.linalg.norm(P - sm, axis=1); jm = float(os.environ.get('JUMP_MAX', CFG.get('jump_max_m', 1.0)))
     print(f'lệch khỏi quỹ đạo trượt: lớn nhất {dev.max():.2f} m ở khung {int(dev.argmax())}')
     if dev.max() > jm: fail(f'quỹ đạo camera nhảy {dev.max():.2f} m ở khung {int(dev.argmax())} (ngưỡng {jm} m): SfM nối hỏng đoạn này')
 elif cmd == 'scores':

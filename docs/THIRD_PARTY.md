@@ -11,6 +11,16 @@ Kho này chưa có tệp LICENSE cho mã của chính dự án. Chủ dự án c
 | Draco decoder (`draco/`) | đi kèm three.js | Apache-2.0 | |
 | Ferrari 458 Italia (`ferrari.wasm`, `ferrari_ao.png`) | mô hình ví dụ của three.js | theo ghi công trong kho three.js (vicent091036) | Kiểm lại giấy phép gốc trước khi dùng thương mại |
 | Car Concept (`car.wasm`) | Khronos glTF Sample Assets | CC BY 4.0 | Eric Chadwick |
+| City Compact '95 - Low poly model (`veh/hatch.glb`, ca 03) | [Sketchfab](https://sketchfab.com/3d-models/122a22d210234596ad23623588d0d166), qua Objaverse | CC BY 4.0 | DanielZhabotinsky |
+| Generic Town Bus (`veh/bus.glb`, ca 03) | [Sketchfab](https://sketchfab.com/3d-models/14fe03d792914d51b6c6250b393c44fd), qua Objaverse | CC BY 4.0 | own.guest |
+| Generic SUV - Low poly model (`veh/suv.glb`, ca 03) | [Sketchfab](https://sketchfab.com/3d-models/2866efdfa943484391ef8313768e074d), qua Objaverse | CC BY 4.0 | DanielZhabotinsky |
+| Light Commercial Truck '07- Low poly model (`veh/boxtruck.glb`, ca 03) | [Sketchfab](https://sketchfab.com/3d-models/3be03b6a43aa41898c9ca806b8787052), qua Objaverse | CC BY 4.0 | DanielZhabotinsky |
+| Hilux-like pick-up truck (`veh/pickup.glb`, ca 03) | [Sketchfab](https://sketchfab.com/3d-models/501c2fa5bd1a4ecd822365fa7daa8019), qua Objaverse | CC BY 4.0 | matisosanimation |
+| 2015 Hyundai Tucson (`veh/suv2.glb`, ca 03) | [Sketchfab](https://sketchfab.com/3d-models/7674a3bd168a451daf73fc0a33d39589), qua Objaverse | CC BY 4.0 | razor24 |
+| Generic sedan 2010 - Low poly model (`veh/sedan.glb`, ca 03) | [Sketchfab](https://sketchfab.com/3d-models/7fd6e15785fa4aa9bfd6e31eb7c97ba6), qua Objaverse | CC BY 4.0 | DanielZhabotinsky |
+| Mazda 3 Sedan  (.fbx) (`veh/sedan2.glb`, ca 03) | [Sketchfab](https://sketchfab.com/3d-models/87208c2766804afea1466d9253d8a2f3), qua Objaverse | CC BY 4.0 | Bandit.545 |
+| 2019 Ford Ranger Raptor CIVIL (Cities Skylines) (`veh/pickup2.glb`, ca 03) | [Sketchfab](https://sketchfab.com/3d-models/c2d4113e6acd401cb1999f81bb318325), qua Objaverse | CC BY 4.0 | TSB3DMODELS |
+| Light Box Truck - Low poly model (`veh/boxtruck2.glb`, ca 03) | [Sketchfab](https://sketchfab.com/3d-models/cbc508a5ad424d79b2f2c8a3de7e1cd3), qua Objaverse | CC BY 4.0 | DanielZhabotinsky |
 | ez-tree (mã sinh cây trong `index.html`) | | MIT | Daniel Greenheck |
 | Dữ liệu OpenStreetMap (`work/osm/route.json`, `align.json` neo theo tuyến) | | ODbL 1.0 | Ghi "© những người đóng góp OpenStreetMap" |
 

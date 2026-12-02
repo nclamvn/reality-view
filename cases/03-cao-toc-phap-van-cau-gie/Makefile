@@ -10,6 +10,7 @@ OSM_NAME ?= Đường cao tốc Pháp Vân - Cầu Giẽ
 LAT0 ?= 20.96552
 LON0 ?= 105.84918
 V ?= v_moi
+FR ?= 40,80,120,160,200,240
 PY = python3
 
 .PHONY: all frames masks sfm exposure osm align road barrier forest train splat vehicles tiles video post gates test measure measure-ho holdout flicker vehicle-sheet serve clean-work
@@ -39,7 +40,7 @@ post: align road barrier forest splat
 	$(PY) pipeline/15_vehicles.py && $(PY) pipeline/16_tiles.py && $(MAKE) gates
 
 test:     ; node tests/governor.test.mjs && node tools/smoke.js
-measure:  ; FR=40,120,200,280,360 node measure/measure.js $(V) "" && $(PY) measure/score.py $(V) && $(PY) pipeline/gates.py scores $(V)
+measure:  ; FR=$(FR) node measure/measure.js $(V) "" && $(PY) measure/score.py $(V) && $(PY) pipeline/gates.py scores $(V)
 
 # Chấm điểm khách quan: dựng lại mặt đường, dải phân cách và splat KHÔNG dùng khung i % 10 == 0 (Brush --eval-split-every 10 giữ đúng các khung này),
 # vào work/ho/viewer, rồi đo trên 5 khung đó. Cần work/splat/r12k_ho.ply (lượt huấn luyện giữ khung). Sau đó chạy lại `make post` cho bản đăng.
@@ -48,7 +49,7 @@ holdout:
 	cd work/ho && HOLDOUT=10 $(PY) pipeline/05_road_mosaic.py && $(PY) pipeline/06_road_band.py && $(PY) pipeline/07_road_edges.py && $(PY) pipeline/08_road_clean.py && HOLDOUT=10 $(PY) pipeline/09_barrier.py && HOLDOUT=10 $(PY) pipeline/10b_sky.py
 	$(PY) pipeline/12_filter_splats.py work/splat/r12k_ho.ply work/splat/r12kf_ho.ply && node pipeline/13_to_spz.js work/splat/r12kf_ho.ply work/ho/viewer/scene.wasm 3
 	cd work/ho && $(PY) pipeline/16_tiles.py
-measure-ho: ; RV_ROOT=work/ho/viewer FR=40,120,200,280,360 node measure/measure.js $(V)_ho "" && $(PY) measure/score.py $(V)_ho
+measure-ho: ; RV_ROOT=work/ho/viewer FR=$(FR) node measure/measure.js $(V)_ho "" && $(PY) measure/score.py $(V)_ho
 # chập chờn theo thời gian: 40 khung liền nhau, so với sàn của chính video thật
 flicker:  ; FR=$$(seq -s, 120 159) node measure/measure.js $(V)_seq "" && $(PY) measure/flicker.py $(V)_seq
 serve:    ; node tools/serve.js 8767

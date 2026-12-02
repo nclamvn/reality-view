@@ -44,6 +44,12 @@ if FN > 0:
     cnt = np.array([len(x) for x in tree.query_ball_point(P[keep_ix], r, workers=-1)]) - 1
     kF[keep_ix[(cnt < FN) & (y[keep_ix] > 0.6)]] = True
 kill |= kF
+# (11) trần số splat (case.json max_splats hoặc MAX_SPLATS): tệp đăng ≤ 15 MB. Bỏ splat đóng góp ít nhất = độ đục × diện tích chiếu (bình phương cỡ trung vị).
+# Ca 03: lượt 24000 bước ra 939 nghìn splat (22 MB); lượt 16000 bước có 634 nghìn mà điểm giữ lại gần như ngang (20,54 so với 20,64 dB).
+MAXN = int(os.environ.get('MAX_SPLATS', (json.load(open('case.json')) if os.path.exists('case.json') else {}).get('max_splats', 0))); kN = np.zeros(n, bool)
+if MAXN and (~kill).sum() > MAXN:
+    keep_ix = np.where(~kill)[0]; imp = op[keep_ix] * smid[keep_ix] ** 2; kN[keep_ix[np.argsort(imp)[:len(keep_ix) - MAXN]]] = True; kill |= kN
+    print(f'trần {MAXN} splat: bỏ thêm {kN.sum()} splat đóng góp ít nhất')
 print(f'{n} splat; trong suốt {k1.sum()}, gai {k2.sum()}, trong đường xe đi qua {k3.sum()}, dưới đất/quá xa {k4.sum()}, không được giám sát {k9.sum()}, lơ lửng cô lập {kF.sum()} → giữ {n - kill.sum()}')
 h2 = head.replace(f'element vertex {n}', f'element vertex {n - kill.sum()}'); open(dst, 'wb').write(h2.encode() + D[~kill].tobytes())
 if os.environ.get('FLOAT_DIAG'):

@@ -1,6 +1,6 @@
 [
  {
-  "file": "veh/hatch.glb",
+  "file": "veh/hatch.wasm",
   "title": "City Compact '95 - Low poly model",
   "author": "DanielZhabotinsky",
   "license": "CC BY 4.0",
@@ -8,7 +8,7 @@
   "via": "Objaverse (allenai/objaverse)"
  },
  {
-  "file": "veh/bus.glb",
+  "file": "veh/bus.wasm",
   "title": "Generic Town Bus",
   "author": "own.guest",
   "license": "CC BY 4.0",
@@ -16,7 +16,7 @@
   "via": "Objaverse (allenai/objaverse)"
  },
  {
-  "file": "veh/suv.glb",
+  "file": "veh/suv.wasm",
   "title": "Generic SUV - Low poly model",
   "author": "DanielZhabotinsky",
   "license": "CC BY 4.0",
@@ -24,7 +24,7 @@
   "via": "Objaverse (allenai/objaverse)"
  },
  {
-  "file": "veh/boxtruck.glb",
+  "file": "veh/boxtruck.wasm",
   "title": "Light Commercial Truck '07- Low poly model",
   "author": "DanielZhabotinsky",
   "license": "CC BY 4.0",
@@ -32,7 +32,7 @@
   "via": "Objaverse (allenai/objaverse)"
  },
  {
-  "file": "veh/pickup.glb",
+  "file": "veh/pickup.wasm",
   "title": "Hilux-like pick-up truck",
   "author": "matisosanimation",
   "license": "CC BY 4.0",
@@ -40,7 +40,7 @@
   "via": "Objaverse (allenai/objaverse)"
  },
  {
-  "file": "veh/suv2.glb",
+  "file": "veh/suv2.wasm",
   "title": "2015 Hyundai Tucson",
   "author": "razor24",
   "license": "CC BY 4.0",
@@ -48,7 +48,7 @@
   "via": "Objaverse (allenai/objaverse)"
  },
  {
-  "file": "veh/sedan.glb",
+  "file": "veh/sedan.wasm",
   "title": "Generic sedan 2010 - Low poly model",
   "author": "DanielZhabotinsky",
   "license": "CC BY 4.0",
@@ -56,7 +56,7 @@
   "via": "Objaverse (allenai/objaverse)"
  },
  {
-  "file": "veh/sedan2.glb",
+  "file": "veh/sedan2.wasm",
   "title": "Mazda 3 Sedan  (.fbx)",
   "author": "Bandit.545",
   "license": "CC BY 4.0",
@@ -64,7 +64,7 @@
   "via": "Objaverse (allenai/objaverse)"
  },
  {
-  "file": "veh/pickup2.glb",
+  "file": "veh/pickup2.wasm",
   "title": "2019 Ford Ranger Raptor CIVIL (Cities Skylines)",
   "author": "TSB3DMODELS",
   "license": "CC BY 4.0",
@@ -72,7 +72,7 @@
   "via": "Objaverse (allenai/objaverse)"
  },
  {
-  "file": "veh/boxtruck2.glb",
+  "file": "veh/boxtruck2.wasm",
   "title": "Light Box Truck - Low poly model",
   "author": "DanielZhabotinsky",
   "license": "CC BY 4.0",

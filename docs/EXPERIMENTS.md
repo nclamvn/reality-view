@@ -158,3 +158,23 @@ MapAnything bản Apache-2.0 (`facebook/map-anything-apache`), chạy CPU, 6 khu
 | Khung hình trên M1 Max, 3338×1792 | 8,3 ms, GPU 4,1 ms | 8,3 ms, GPU 5,4 ms |
 | Chập chờn gần, vượt sàn video | −2,95 | −4,17 |
 | Xe phát lại | 12 | 12 (v22 đăng lần đầu 45, trong đó 33 giả hoặc trùng; xem mục v22.1) |
+
+## Ca 03 · Pháp Vân – Cầu Giẽ: chạy cùng mã trên video thứ hai (12/2026)
+
+Khung giữ lại 40, 80, …, 240 (Brush `--eval-split-every 10`), đo ở tư thế camera thật, bỏ vùng xe và taplo.
+
+| Biến thể | PSNR | SSIM | Khớp cạnh | LPIPS | Ghi chú |
+|---|---|---|---|---|---|
+| v1 | 16,49 | 0,696 | 0,582 | 0,451 | trời xanh vẽ sẵn và nền cỏ của ca 02 lọt vào (camera ngửa 24°) |
+| v2 | 19,91 | 0,715 | 0,634 | 0,426 | toàn cảnh trời tới 85°, trời u ám đo từ video |
+| v3 | 20,38 | 0,722 | 0,649 | 0,419 | bỏ thảm cỏ của rừng sinh bù khi `forest=false` |
+| v4 | 20,63 | 0,722 | 0,645 | 0,410 | màu trời theo dải trên cùng của toàn cảnh (v1–v4: mặt đường giữ lại dựng sai dải ngang, xem dưới) |
+| v5a | 20,54 | 0,727 | 0,680 | 0,388 | quỹ đạo nối lại bằng khung dày, 16000 bước, 634 nghìn splat |
+| v5 | 20,64 | 0,728 | 0,696 | 0,378 | 24000 bước, 939 nghìn splat (22 MB, quá giới hạn đăng) |
+| **v5c** | **20,63** | **0,727** | **0,691** | **0,382** | trần 620 nghìn splat theo độ đục × diện tích, 14,7 MB: bản đăng |
+
+Lỗi tìm ra nhờ ca này, đều đã sửa trong mã chung:
+- `make holdout` không liên kết `case.json` vào `work/ho`, nên các bước dựng giữ lại chạy với hằng số của ca 02.
+- Quỹ đạo nhảy 4,4 m mà SfM vẫn báo đủ khung: thêm cổng liền mạch (lệch khỏi trung vị trượt 11 khung ≤ 1 m; ca 02: 0,06 m).
+- RT-DETR nhận taplo của chính xe quay là xe con, hộp cao tới nửa khung.
+- Tiêu cự trôi tự do khi xe chỉ chạy thẳng: dò bằng `tools/focal_sweep.py` (sai số chiếu lại: 450 px 0,721, 550 px 0,712, 650 px 0,741, 800 px 0,750, 1000 px 0,772, 1300 px 0,782; mọi giá trị đều khớp đủ 61/61 khung, cực tiểu nông).

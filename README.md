@@ -11,14 +11,14 @@ Nghiên cứu theo hướng tính năng Reality View trên Tesla FSD (camera ả
 
 ## Tóm tắt
 
-| | Ca 02 · Cao tốc Phan Thiết – Dầu Giây |
-|---|---|
-| **Đầu vào** | 1 video 66 giây quay qua kính lái. Không GPS, không thông số ống kính |
-| **Đầu ra** | 2 km đường dựng lại trên trình duyệt, gồm: cảnh 3D Gaussian Splatting; mặt đường và dải phân cách là lưới đo được; xe thật phát lại đúng làn, đúng lúc; camera ảo bám đuôi, nhìn từ trên cao, chế độ Trên dưới |
-| **Độ giống với video** | Trên khung **không có trong dữ liệu học**: PSNR **22,11 dB**, SSIM 0,798, LPIPS 0,375. Trên khung học: 12,97 (v12) → 16,92 (v21) → **22,80 dB** (v22). Đo ở đúng tư thế camera thật, bỏ vùng có xe |
-| **Hiệu năng** | **8,3 ms/khung** (120 khung/giây, p95 8,8 ms), GPU 5,4 ms trên M1 Max, Chrome, 3338×1792 điểm ảnh (v22: đảo thực tại 250 m) |
-| **Neo bản đồ** | OpenStreetMap: sai số góc 0,77°, quỹ đạo lệch tuyến 2,66 m, tốc độ suy ra 109 km/h. Kiểm độc lập bằng MapAnything: 125,82 m so với 125,79 m trên cùng quãng |
-| **Tái lập** | `make post` chạy lại toàn bộ phần sau SfM và huấn luyện trong ~4 phút. `make holdout && make measure-ho` cho điểm khách quan |
+| | Ca 02 · Cao tốc Phan Thiết – Dầu Giây | Ca 03 · Pháp Vân – Cầu Giẽ (kiểm chứng) |
+|---|---|---|
+| **Đầu vào** | 1 video 66 giây quay qua kính lái. Không GPS, không thông số ống kính | 43,5 giây video YouTube quay qua kính lái, đường đô thị đông xe, ống góc rộng. Cùng mã, khác `case.json` |
+| **Đầu ra** | 2 km đường dựng lại trên trình duyệt, gồm: cảnh 3D Gaussian Splatting; mặt đường và dải phân cách là lưới đo được; xe thật phát lại đúng làn, đúng lúc; camera ảo bám đuôi, nhìn từ trên cao, chế độ Trên dưới | 0,5 km đường dẫn và cầu cạn dựng lại; 21 xe thật phát lại bằng mẫu xe phổ thông |
+| **Độ giống với video** | Trên khung **không có trong dữ liệu học**: PSNR **22,11 dB**, SSIM 0,798, LPIPS 0,375. Trên khung học: 12,97 (v12) → 16,92 (v21) → **22,80 dB** (v22). Đo ở đúng tư thế camera thật, bỏ vùng có xe | Khung không học: PSNR **20,63 dB**, SSIM 0,727, LPIPS 0,382 |
+| **Hiệu năng** | **8,3 ms/khung** (120 khung/giây, p95 8,8 ms), GPU 5,4 ms trên M1 Max, Chrome, 3338×1792 điểm ảnh (v22: đảo thực tại 250 m) | Chưa đo trên máy thật (620 nghìn splat, gấp 1,3 lần ca 02) |
+| **Neo bản đồ** | OpenStreetMap: sai số góc 0,77°, quỹ đạo lệch tuyến 2,66 m, tốc độ suy ra 109 km/h. Kiểm độc lập bằng MapAnything: 125,82 m so với 125,79 m trên cùng quãng | Sai số góc 6,3°, lệch tuyến 2,1 m, 42 km/h. Một phần ba đầu là đường dẫn chưa có trong tuyến OSM |
+| **Tái lập** | `make post` chạy lại toàn bộ phần sau SfM và huấn luyện trong ~4 phút. `make holdout && make measure-ho` cho điểm khách quan | Như ca 02, cộng tiêu cự dò bằng `tools/focal_sweep.py` và khung dày ở đoạn nối yếu |
 
 ---
 
@@ -151,14 +151,14 @@ Thời gian máy chạy đo được cho ca cao tốc:
 
 ---
 
-## Hai ca thực nghiệm
+## Ba ca thực nghiệm
 
-| | [Ca 01 · Phố Hoàng Hoa Thám, Hà Nội](cases/01-pho-hoang-hoa-tham/) | [Ca 02 · Cao tốc Phan Thiết – Dầu Giây](cases/02-cao-toc-phan-thiet-dau-giay/) |
-|---|---|---|
-| Video | 93 s, phố đông xe máy | 66 s, cao tốc |
-| Độ giống | 16,7 dB, SSIM 0,62 | 16,92 dB, SSIM 0,751 |
-| Bài học | Trần chất lượng do dữ liệu quyết định: một camera, video nén hai lần, phía sau nhà không có thông tin | Đo, không bịa: lưới đo được cho vật cứng, chỉ phát lại xe thật, mọi thay đổi qua vòng đo |
-| Trạng thái | Đóng băng (POC đầu) | Bản tham chiếu, dây chuyền chạy lại được |
+| | [Ca 01 · Phố Hoàng Hoa Thám, Hà Nội](cases/01-pho-hoang-hoa-tham/) | [Ca 02 · Cao tốc Phan Thiết – Dầu Giây](cases/02-cao-toc-phan-thiet-dau-giay/) | [Ca 03 · Cao tốc Pháp Vân – Cầu Giẽ](cases/03-cao-toc-phap-van-cau-gie/) |
+|---|---|---|---|
+| Video | 93 s, phố đông xe máy | 66 s, cao tốc | 43,5 s, đô thị, cầu cạn, nhiều xe |
+| Độ giống | 16,7 dB, SSIM 0,62 | 16,92 dB, SSIM 0,751 | 20,63 dB, SSIM 0,727 (khung không học) |
+| Bài học | Trần chất lượng do dữ liệu quyết định: một camera, video nén hai lần, phía sau nhà không có thông tin | Đo, không bịa: lưới đo được cho vật cứng, chỉ phát lại xe thật, mọi thay đổi qua vòng đo | Kiểm chứng phương pháp trên video thứ hai: mọi khác biệt dồn vào `case.json`; lỗi thật nằm ở dữ liệu (taplo bị nhận là xe, chỗ cắt dựng, tiêu cự trôi, xe tải che làm đứt quỹ đạo) và đều có cổng bắt |
+| Trạng thái | Đóng băng (POC đầu) | Bản tham chiếu, dây chuyền chạy lại được | Đạt, xem [README ca 03](cases/03-cao-toc-phap-van-cau-gie/README.md) |
 
 ---
 

@@ -3,7 +3,7 @@ Ra work/colmap/sparse/<k> và bản lớn nhất ở work/dataset/sparse."""
 import pycolmap, time, pathlib, os, glob
 W = pathlib.Path('work/colmap'); W.mkdir(parents=True, exist_ok=True); db = W / 'colmap.db'; out = W / 'sparse'; out.mkdir(exist_ok=True)
 IMG = 'work/dataset/images'
-REUSE = os.environ.get('REUSE_DB') == '1'   # REUSE_DB=1: giữ đặc trưng và cặp đã ghép, chỉ đổi ống kính rồi dựng lại (tiết kiệm ~10 phút)
+REUSE = os.environ.get('REUSE_DB') == '1'   # REUSE_DB=1: giữ đặc trưng đã trích, đổi ống kính, ghép cặp và dựng lại (tiết kiệm ~5 phút)
 if db.exists() and not REUSE: db.unlink()
 os.makedirs(W / 'cmask', exist_ok=True)
 for f in glob.glob('work/dataset/masks/*.png'):
@@ -17,20 +17,22 @@ eo = pycolmap.FeatureExtractionOptions(); eo.sift.max_num_features = 6000; eo.ma
 if not REUSE:
     pycolmap.extract_features(db, IMG, camera_mode=pycolmap.CameraMode.SINGLE, reader_options=ro, extraction_options=eo)
     print('trích đặc trưng', round(time.time() - t), 's', flush=True); t = time.time()
-    po = pycolmap.SequentialPairingOptions(); po.overlap = 15; po.quadratic_overlap = True
-    pycolmap.match_sequential(db, pairing_options=po)
-    print('ghép cặp', round(time.time() - t), 's', flush=True); t = time.time()
 if CAM_PARAMS:   # mặc định COLMAP đoán tiêu cự 1,2 × cạnh dài, quá xa với ống góc rộng: dựng đứt thành nhiều mảnh
     d = pycolmap.Database.open(str(db))
     for c in d.read_all_cameras():
         n = pycolmap.Camera.create_from_model_name(c.camera_id, ro.camera_model, 1.0, c.width, c.height)
         n.set_params_from_string(CAM_PARAMS); n.has_prior_focal_length = True; d.update_camera(n)
-    d.close(); print('ống kính', ro.camera_model, CAM_PARAMS, flush=True)
+    d.clear_two_view_geometries(); d.clear_matches(); d.close(); print('ống kính', ro.camera_model, CAM_PARAMS, flush=True)
+# ghép cặp sau khi đặt ống kính: ống mắt cá không có tiêu cự ban đầu thì COLMAP coi mọi cặp là suy biến
+po = pycolmap.SequentialPairingOptions(); po.overlap = 15; po.quadratic_overlap = True
+pycolmap.match_sequential(db, pairing_options=po)
+print('ghép cặp', round(time.time() - t), 's', flush=True); t = time.time()
 op = pycolmap.IncrementalPipelineOptions(); op.num_threads = 2
 op.ba_refine_principal_point = os.environ.get('REFINE_PP', '1') == '1'   # REFINE_PP=0 nếu tâm ảnh trôi
 recs = pycolmap.incremental_mapping(db, IMG, out, options=op)
 print('dựng', round(time.time() - t), 's', flush=True)
 for k, r in recs.items(): print(k, r.summary())
+if not recs: raise SystemExit('không dựng được mô hình nào: xem cảnh báo của COLMAP ở trên (thường do ống kính hoặc mặt nạ)')
 # mô hình lớn nhất → work/dataset/sparse cho các bước sau (và cho Brush)
 import shutil
 k = max(recs, key=lambda k: recs[k].num_reg_images()); dst = pathlib.Path('work/dataset/sparse'); shutil.rmtree(dst, ignore_errors=True); recs[k].write(str(dst.mkdir(parents=True) or dst))

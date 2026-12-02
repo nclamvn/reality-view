@@ -92,11 +92,36 @@ Mã vẫn giữ (`FLOAT_N`, mặc định 0) để thử với ngưỡng khác, 
 | Giấy phép | AGPL-3.0 | Apache-2.0 + mã dự án |
 | Hộp xe trung bình mỗi khung | 0,48 | 1,80 |
 | Vết bám được / dài ≥ 1 s | 6 / 5 | 57 / 29 |
-| Xe lên trang xem (cùng chiều + ngược chiều) | 3 + 9 = 12 | 15 + 30 = 45 |
-| Xe tải trắng ngược chiều giây 54 | sót | có (vết 10043, 53,7–55,0 s) |
+| Xe lên trang xem, trước cổng bằng chứng | 3 + 9 = 12 | 15 + 30 = 45 |
+| Xe lên trang xem, sau cổng bằng chứng (v22.1) | | 6 + 6 = 12, cả 12 đã xem tay là xe thật |
+| Xe tải trắng ngược chiều giây 54 | sót | có (xe 10044, 54,0–55,3 s) |
 | Thời gian trên CPU 2 luồng | vài phút | ~10 s/khung, ~70 phút cho 400 khung |
 
 Đã xem tay một tờ ảnh cắt 33 hộp ở 8 khung: phần lớn là xe thật (xe khách, xe tải, xe con xa, xe bán tải sau dải phân cách). Nhận nhầm thấy được: giá long môn trên cao (vết 37, 43). Bước 15 thêm cổng hợp lý: vết cùng chiều dưới 40 km/h và vết ngược chiều khớp tốc độ dưới 30 km/h bị bỏ (3 vết).
+
+### v22.1: chủ dự án phát hiện xe không có thật trên trang
+
+Bản v22 đăng lên phát lại 45 xe. Chủ dự án xem và thấy có xe không tồn tại trong video. Kiểm từng xe bằng tờ ảnh cắt từ chính video (`tools/vehicle_sheet.py`, mỗi xe ba ảnh đầu, giữa, cuối vết, khung đỏ là hộp nhận dạng): **33 trên 45 xe là giả hoặc trùng.**
+
+| Loại lỗi | Số xe | Ví dụ |
+|---|---|---|
+| Vật đứng yên bị nhận là xe | 12 | biển báo vàng (xe 9), mặt sau biển chỉ đường (10033, 10035), đoạn lan can (10040), trụ và bóng tối dưới cầu vượt (35, 37, 10042), biển tròn trên cầu (10045), đầu khối dải phân cách (10046, 10047) |
+| Một xe bị vẽ hai, ba lần | 9 | xe tải "Minh Phú" ngược chiều thành 3 xe (3, 10026, 10027); xe tải trắng giây 54 thành 2 (10043, 10044); hộp gộp hai xe (42, 55); vết đứt thành hai (38, 51) |
+| Chỉ một lần nhận dạng, hoặc hộp vài điểm ảnh ở điểm tụ | 12 | 10025, 10028, 10049, 10053; cụm 10048, 10050–10053 và 54 ở cuối đoạn |
+
+Vì sao lọt: tốc độ của vật đứng yên khi chiếu xuống mặt đường *không* gần 0 như mong đợi. Biển báo treo cao, đáy hộp không chạm đất, nên điểm chiếu trượt dần khi xe tiến tới và cho ra tốc độ giả 20–30 m/s. Bước 15 lại thay tốc độ của vết ngắn bằng tốc độ điển hình, nên cổng tốc độ không bắt được. Độ tin của bộ nhận dạng cũng không tách được: xe thật xa có độ tin 0,41–0,43, biển báo cũng 0,41–0,46.
+
+Cổng bằng chứng mới ở bước 15, chạy theo thứ tự:
+
+1. **Đủ bằng chứng:** ít nhất 6 lần nhận dạng, ít nhất một lần độ tin ≥ 0,5, hộp cao nhất ≥ 10 điểm ảnh. Bỏ 26 xe.
+2. **Trùng:** hai xe chiếm cùng chỗ trên ảnh ở quá nửa số khung chung thì giữ xe có bằng chứng mạnh hơn. Vết cùng chiều nối tiếp thì giữ phần sau, nối liền vị trí lúc bàn giao. Bỏ 5 xe, nối 1.
+3. **Duyệt tay** (`pipeline/vehicles_review.json`): xe nào hai cổng trên chưa bắt được thì người duyệt ghi mã và lý do. Bỏ 2 xe (bóng cầu vượt, vật 13 điểm ảnh ở điểm tụ).
+
+Đã thử cổng "vật đứng yên" so chuyển động của hộp với luồng quang học của nền quanh hộp: bắt nhầm xe tải ngược chiều thật (xe 3) mà không bắt được bóng cầu vượt. Bỏ.
+
+Kết quả: **12 xe, xem tay trên tờ ảnh cả 12 đều là xe thật**, loại xe khớp video (xe container, xe SUV trắng, xe tải "Minh Phú", xe tải trắng giây 54, xe tải thùng trắng phía trước, các xe con ngược chiều). Đánh đổi: mất khoảng 6 xe thật nhưng bằng chứng yếu (xe xa, chỉ vài lần thấy). Nguyên tắc: thà thiếu một xe thật còn hơn vẽ một xe không có.
+
+![Tờ kiểm 12 xe còn lại: mỗi xe ba ảnh cắt từ video](img/cao_toc_to_kiem_xe.jpg)
 
 ## Chập chờn theo thời gian
 
@@ -132,4 +157,4 @@ MapAnything bản Apache-2.0 (`facebook/map-anything-apache`), chạy CPU, 6 khu
 | LPIPS khung giữ lại | chưa đo | 0,375 |
 | Khung hình trên M1 Max, 3338×1792 | 8,3 ms, GPU 4,1 ms | 8,3 ms, GPU 5,4 ms |
 | Chập chờn gần, vượt sàn video | −2,95 | −4,17 |
-| Xe phát lại | 12 | 45 |
+| Xe phát lại | 12 | 12 (v22 đăng lần đầu 45, trong đó 33 giả hoặc trùng; xem mục v22.1) |

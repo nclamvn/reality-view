@@ -53,7 +53,8 @@ pip install -r requirements.txt
 make frames VIDEO=input/recording.mov    # 01 tách khung
 make masks sfm exposure align            # 02–04 mặt nạ, SfM, cân phơi sáng, neo OSM (+ cổng tốc độ)
 make train                               # 11 Brush, cần GPU (~35 phút trên M1 Max); HOLDOUT=10 cho lượt giữ khung
-make vehicles                            # 14–15 xe thật (RT-DETRv2, ~70 phút trên CPU 2 luồng)
+make vehicles                            # 14–15 xe thật (RT-DETRv2, ~70 phút trên CPU 2 luồng) + tờ kiểm xe
+#   → xem work/seg/vehicle_sheet_*.jpg, ghi xe giả vào pipeline/vehicles_review.json, chạy make vehicle-sheet lại
 make post                                # 04–16 mọi bước còn lại (~4 phút), chạy lại bao nhiêu lần cũng được
 make test                                # bộ điều tốc (9 máy giả lập) + đi qua mọi chế độ của trang
 make measure V=v_moi                     # đo trên khung học + cổng PSNR
@@ -76,7 +77,8 @@ Kiểm chứng tái lập: ở v21, chạy `make post` trên dữ liệu trung g
 | 10b | `10b_sky.py` | Trời ghép từ video: một tấm chung và 11 tấm theo đoạn 6 s |
 | 11 | `11_train_splat.sh` | Brush 12.000 bước |
 | 12–13 | `12_filter_splats.py`, `13_to_spz.js` | Lọc splat theo mét (9 lớp bỏ; lớp 10 lọc lơ lửng có sẵn nhưng tắt), nén spz |
-| 14–15 | `14_track.py`, `15_vehicles.py` | RT-DETRv2 + bộ bám vết hai lượt; chiếu tia xuống mặt đường; `s = b + v·t`; cổng tốc độ hợp lý |
+| 14–15 | `14_track.py`, `15_vehicles.py` | RT-DETRv2 + bộ bám vết hai lượt; chiếu tia xuống mặt đường; `s = b + v·t`; cổng bằng chứng (≥ 6 lần thấy, độ tin ≥ 0,5, không trùng) |
+| duyệt | `tools/vehicle_sheet.py`, `pipeline/vehicles_review.json` | Tờ ảnh cắt từng xe từ video; người duyệt ghi xe giả trước khi đăng (`make vehicle-sheet`) |
 | 16 | `16_tiles.py` | Ô ảnh 125 m (≤ 4096 điểm ảnh) |
 | 17 | `17_video.sh` | Video gốc cho Trên dưới (≤ 15 MB, không vào git) |
 | cổng | `gates.py` | `align`, `scores`, `sizes` |

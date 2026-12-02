@@ -16,7 +16,7 @@ Nghiên cứu theo hướng tính năng Reality View trên Tesla FSD (camera ả
 | **Đầu vào** | 1 video 66 giây quay qua kính lái. Không GPS, không thông số ống kính |
 | **Đầu ra** | 2 km đường dựng lại trên trình duyệt, gồm: cảnh 3D Gaussian Splatting; mặt đường và dải phân cách là lưới đo được; xe thật phát lại đúng làn, đúng lúc; camera ảo bám đuôi, nhìn từ trên cao, chế độ Trên dưới |
 | **Độ giống với video** | Trên khung **không có trong dữ liệu học**: PSNR **22,11 dB**, SSIM 0,798, LPIPS 0,375. Trên khung học: 12,97 (v12) → 16,92 (v21) → **22,80 dB** (v22). Đo ở đúng tư thế camera thật, bỏ vùng có xe |
-| **Hiệu năng** | **8,3 ms/khung** (120 khung/giây, p95 8,8 ms), GPU 5,4 ms trên M1 Max, Chrome, 3338×1792 điểm ảnh (v22: đảo thực tại 250 m, 45 xe) |
+| **Hiệu năng** | **8,3 ms/khung** (120 khung/giây, p95 8,8 ms), GPU 5,4 ms trên M1 Max, Chrome, 3338×1792 điểm ảnh (v22: đảo thực tại 250 m) |
 | **Neo bản đồ** | OpenStreetMap: sai số góc 0,77°, quỹ đạo lệch tuyến 2,66 m, tốc độ suy ra 109 km/h. Kiểm độc lập bằng MapAnything: 125,82 m so với 125,79 m trên cùng quãng |
 | **Tái lập** | `make post` chạy lại toàn bộ phần sau SfM và huấn luyện trong ~4 phút. `make holdout && make measure-ho` cho điểm khách quan |
 
@@ -81,7 +81,7 @@ Bảng dưới do chế độ đo có sẵn trong trang tạo ra (bấm vào c�
 | Trước tối ưu | Sau tối ưu (v21) | v22 |
 |---|---|---|
 | 11,6 ms/khung, p95 17,3 ms (hay tụt về 60 khung/giây) | 8,3 ms/khung, p95 9,1 ms (đủ 120 khung/giây) | 8,3 ms/khung, p95 8,8 ms |
-| GPU 7,7 ms · 4,2 triệu tam giác | GPU 4,1 ms · 2,4 triệu tam giác | GPU 5,4 ms · 3,2 triệu tam giác (đảo 250 m, 45 xe) |
+| GPU 7,7 ms · 4,2 triệu tam giác | GPU 4,1 ms · 2,4 triệu tam giác | GPU 5,4 ms · 3,2 triệu tam giác (đảo 250 m, đo khi còn 45 xe) |
 
 Những gì đã làm:
 - Hậu kỳ chuyển từ bộ lọc CSS/SVG vào một lượt WebGL.
@@ -116,14 +116,14 @@ Phương pháp có mười tầng và một vòng đo:
    - Mặt đường ghép từ chính video.
    - Dải phân cách mặt cắt chữ F, vân nướng từ video.
    - Mép nhựa/cỏ và bìa rừng đo trên dữ liệu.
-6. **Xe thật.** Nhận dạng (RT-DETRv2), bám vết, chiếu tia xuống mặt đường, cổng tốc độ hợp lý. Không sinh thêm xe nào.
+6. **Xe thật.** Nhận dạng (RT-DETRv2), bám vết, chiếu tia xuống mặt đường, cổng bằng chứng (đủ số lần thấy, không trùng, duyệt tay trên tờ ảnh cắt từ video). Không sinh thêm xe nào.
 7. **Sinh bù có kiểm soát.** Rừng chỉ lấp phía sau rừng thật dựng từ video, và tắt được. Trời ghép từ video; ngoài vùng video từng thấy mới vẽ bằng shader.
 8. **Trình xem.** three.js + Spark, hậu kỳ một lượt, bộ điều tốc.
 9. **Vòng đo.** Ảnh dựng ở đúng tư thế camera thật so với khung gốc **chưa từng được học**; PSNR, SSIM, LPIPS, chập chờn; tham số được quét và chỉ giữ khi chỉ số tăng.
 10. **Đóng gói và cổng kiểm.** Tốc độ suy ra hợp lý, PSNR không dưới ngưỡng, mỗi tệp ≤ 15 MB.
 
 Tài liệu:
-- [`docs/METHOD.md`](docs/METHOD.md): phương pháp đầy đủ, gồm thông số, cổng kiểm, 22 bài học, danh sách kiểm và lộ trình chạy một lèo.
+- [`docs/METHOD.md`](docs/METHOD.md): phương pháp đầy đủ, gồm thông số, cổng kiểm, 23 bài học, danh sách kiểm và lộ trình chạy một lèo.
 - [`docs/method.html`](docs/method.html): bản sơ đồ tương tác.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): tệp nào sinh ra tệp nào, chỗ nào dễ vỡ.
 - [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md): nhật ký thực nghiệm, gồm cả hướng đã bỏ.

@@ -55,3 +55,10 @@ Mỗi mục ghi một lựa chọn có hệ quả lâu dài: bối cảnh, quy�
 
 - **Bối cảnh.** Kho niconielsen32/open-reality-view có nhiều kỹ thuật hữu ích nhưng theo PolyForm Noncommercial.
 - **Quyết định.** Chỉ lấy ý tưởng. Mọi mã tương ứng (đo chập chờn, cân phơi sáng, lọc splat cô lập, ghép mặt đường theo độ sắc) viết lại từ đầu, theo cấu trúc dữ liệu của dự án này.
+
+## Q10 · Xe phát lại phải qua cổng bằng chứng và duyệt tay
+
+- **Bối cảnh.** Bản v22 đăng lần đầu phát lại 45 xe; chủ dự án thấy có xe không tồn tại. Kiểm từng xe: 33 xe là biển báo, lan can, bóng cầu vượt, hoặc một xe thật bị vẽ nhiều lần. Không chỉ số tự động nào (độ tin, tốc độ, chuyển động so với nền) tách sạch được xe thật khỏi vật đứng yên trên một video.
+- **Quyết định.** Bước 15 chỉ giữ xe có ít nhất 6 lần nhận dạng, một lần độ tin ≥ 0,5, hộp cao ≥ 10 điểm ảnh, và không trùng chỗ với xe khác. Trước khi đăng, người duyệt xem tờ ảnh cắt `tools/vehicle_sheet.py` và ghi xe giả còn sót vào `pipeline/vehicles_review.json`.
+- **Vì sao.** Một xe bịa phá niềm tin vào cả cảnh nhanh hơn mười xe thật bị thiếu. Nguyên tắc "không sinh thêm xe" (METHOD, tầng 6) phải có cổng kiểm thật, không chỉ là lời hứa.
+- **Xem lại khi.** Có video nhiều camera hoặc nhiều lượt chạy để xác nhận chéo một xe, hoặc bộ nhận dạng có phân đoạn theo thời gian đủ tốt để bỏ bước duyệt tay.

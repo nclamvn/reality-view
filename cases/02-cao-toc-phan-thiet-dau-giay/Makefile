@@ -12,7 +12,7 @@ LON0 ?= 107.1480506
 V ?= v_moi
 PY = python3
 
-.PHONY: all frames masks sfm exposure osm align road barrier forest train splat vehicles tiles video post gates test measure measure-ho holdout flicker serve clean-work
+.PHONY: all frames masks sfm exposure osm align road barrier forest train splat vehicles tiles video post gates test measure measure-ho holdout flicker vehicle-sheet serve clean-work
 
 all: frames masks sfm exposure align road barrier forest train splat vehicles tiles gates
 
@@ -27,7 +27,9 @@ barrier:  ; $(PY) pipeline/09_barrier.py
 forest:   ; $(PY) pipeline/10_forest_edge.py && $(PY) pipeline/10b_sky.py
 train:    ; pipeline/11_train_splat.sh
 splat:    ; $(PY) pipeline/12_filter_splats.py work/splat/r12k.ply work/splat/r12kf.ply && node pipeline/13_to_spz.js work/splat/r12kf.ply viewer/scene.wasm 3
-vehicles: ; $(PY) pipeline/14_track.py all && $(PY) pipeline/15_vehicles.py
+vehicles: ; $(PY) pipeline/14_track.py all && $(PY) pipeline/15_vehicles.py && $(PY) tools/vehicle_sheet.py
+# tờ kiểm xe: work/seg/vehicle_sheet_*.jpg. Xem từng xe, ghi xe giả vào pipeline/vehicles_review.json rồi chạy lại bước 15 TRƯỚC KHI ĐĂNG
+vehicle-sheet: ; $(PY) pipeline/15_vehicles.py && $(PY) tools/vehicle_sheet.py
 tiles:    ; $(PY) pipeline/16_tiles.py
 video:    ; pipeline/17_video.sh $(VIDEO) $(START) $(DUR) $(CROP)
 gates:    ; $(PY) pipeline/gates.py align && $(PY) pipeline/gates.py sizes

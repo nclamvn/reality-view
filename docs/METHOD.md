@@ -177,7 +177,7 @@ Splat cho mặt phẳng lớn (mặt đường, tường bê tông) bị nhoè v
 ### Tầng 6. Đối tượng động: xe thật
 
 - **Nhận dạng và bám vết**: RT-DETRv2 `PekingU/rtdetr_v2_r50vd` (Apache-2.0) ở 1248×704, NMS không phân lớp, rồi bộ bám vết hai lượt theo ý ByteTrack (hộp ≥ 0,40 ghép trước, hộp 0,12–0,40 chỉ nối vào vết đang có), dự đoán vị trí bằng vận tốc không đổi. Lưu hộp thô vào `det_rtdetr.json` để chỉnh bộ bám vết mà không nhận dạng lại.
-- **Cổng hợp lý**: vết cùng chiều dưới 40 km/h (giá long môn, biển báo nhận nhầm) và vết ngược chiều khớp tốc độ dưới 30 km/h bị bỏ.
+- **Cổng bằng chứng** (v22.1): ít nhất 6 lần nhận dạng, một lần độ tin ≥ 0,5, hộp cao ≥ 10 điểm ảnh; bỏ xe trùng chỗ trên ảnh; cuối cùng người duyệt xem tờ ảnh cắt (`tools/vehicle_sheet.py`) và ghi xe giả vào `pipeline/vehicles_review.json`. Tốc độ không dùng được để loại vật đứng yên: biển treo cao chiếu xuống đường cho tốc độ giả 20–30 m/s.
 - **Vị trí 3D**:
   - Xe cùng phía: điểm giữa đáy hộp là chỗ bánh chạm đường; tia từ camera cắt mặt đường.
   - Xe bên kia dải phân cách: bề ngang hộp (xe con 1,8 m, xe tải 2,5 m) cho khoảng cách, rồi cắt với làn bên kia.
@@ -310,7 +310,8 @@ Từ v22, điểm chính thức đo trên khung giữ lại: **PSNR 22,11 dB, SS
 | 19 | Lọc splat "lơ lửng" làm thủng tán cây | Vệt lớn mờ là thân tán cây khi nhìn xa, không phải bóng ma | Đo trên khung giữ lại trước khi giữ một bộ lọc |
 | 20 | Trời ghép một tấm mờ, PSNR vẫn tăng | Mây lệch thị sai; PSNR thưởng ảnh mờ | Ghép theo đoạn thời gian; luôn nhìn ảnh và đo cả LPIPS |
 | 21 | Ảnh ghép sắc hơn mà điểm giảm | Khung gần nhất nhoè chuyển động nhất | Giữ trung vị; sắc nét phải đến từ dữ liệu, không từ cách chọn khung |
-| 22 | YOLO bỏ sót xe tải trắng | Bộ nhận dạng yếu với xe bị dải phân cách che | RT-DETRv2: 45 xe so với 12, kèm cổng tốc độ hợp lý |
+| 22 | YOLO bỏ sót xe tải trắng | Bộ nhận dạng yếu với xe bị dải phân cách che | RT-DETRv2 tìm thấy nhiều xe hơn |
+| 23 | Trang vẽ xe không có thật (33/45) | Biển báo, lan can, bóng cầu vượt bị nhận là xe; một xe bị vẽ nhiều lần; tốc độ giả từ điểm chiếu trượt | Cổng bằng chứng (≥ 6 lần thấy, độ tin ≥ 0,5, không trùng) và **duyệt tay trên tờ ảnh cắt từ video trước khi đăng** |
 
 ---
 

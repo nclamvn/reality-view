@@ -15,7 +15,7 @@ Cập nhật: 2 tháng 12 năm 2026, bản v22.
 | LPIPS-VGG | có, trọng số lấy từ Hugging Face | `measure/lpips_vgg.py` |
 | Chỉ số chập chờn có sàn video thật | có (`make flicker`) | `measure/flicker.py` |
 | Trời ghép từ video theo đoạn 6 s | có | `pipeline/10b_sky.py` |
-| Nhận dạng xe không AGPL | có, RT-DETRv2 + bộ bám vết tự viết | 45 xe so với 12 của bản YOLO; xe tải trắng giây 54 đã có |
+| Nhận dạng xe không AGPL | có, RT-DETRv2 + bộ bám vết tự viết + cổng bằng chứng | 12 xe, cả 12 xem tay là thật (`tools/vehicle_sheet.py`); xe tải trắng giây 54 đã có. Bản đăng đầu của v22 có 33 xe giả hoặc trùng, đã sửa ở v22.1 |
 | Trang xem: phơi sáng theo camera thật, trời toàn cảnh, đảo thực tại 250 m | có | `viewer/index.html` |
 
 ## Chưa làm hoặc làm dở
@@ -32,5 +32,5 @@ Cập nhật: 2 tháng 12 năm 2026, bản v22.
 ## Rủi ro đã biết
 
 - **Bán kính đảo thực tại 250 m** làm lộ nhiều splat xa hơn. Điểm đo tăng, nhưng nhìn từ trên cao sẽ thấy mép cảnh nhiễu hơn bản 74 m. Đặt `?br=74` để xem lại kiểu cũ.
-- **Bộ bám vết tự viết** mới kiểm trên một video. Có thể còn nhận nhầm giá long môn hay biển báo thành xe; cổng tốc độ ở bước 15 đã bỏ ba vết như vậy.
+- **Danh sách duyệt tay xe** (`pipeline/vehicles_review.json`) gắn với mã xe của lần nhận dạng hiện tại. Nhận dạng lại thì mã đổi: phải in tờ kiểm và duyệt lại trước khi đăng.
 - **Splat của hai lượt huấn luyện** có thể đã chạy song song trên Mac (nhật ký có hai dòng XONG cho lượt đủ khung). Cả hai đều là lượt hợp lệ cùng cấu hình; chỉ ảnh hưởng thời gian huấn luyện đo được.

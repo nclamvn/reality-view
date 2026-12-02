@@ -5,6 +5,16 @@
  "osm_name": "Đường cao tốc Pháp Vân - Cầu Giẽ",
  "lat0": 20.96552,
  "lon0": 105.84918,
- "video": {"start_s": 10, "dur_s": 62.5, "crop": "3456:1944:0:112", "nguon": "Lê Huy Vlog, 'Cách đi cao tốc Pháp Vân – Cầu Giẽ – Ninh Bình', YouTube 3/2025, đoạn từ phút 4:58"},
- "v_kmh": [40, 110]
+ "video": {
+  "start_s": 10,
+  "dur_s": 62.5,
+  "crop": "3456:1944:0:112",
+  "nguon": "Lê Huy Vlog, 'Cách đi cao tốc Pháp Vân – Cầu Giẽ – Ninh Bình', YouTube 3/2025, đoạn từ phút 4:58"
+ },
+ "v_kmh": [
+  40,
+  110
+ ],
+ "forest": false,
+ "exposure_hp_s": 8
 }

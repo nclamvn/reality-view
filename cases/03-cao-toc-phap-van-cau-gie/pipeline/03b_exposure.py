@@ -8,6 +8,10 @@ vùng tối; chỉ khi camera đổi phơi sáng cho cả khung thì tỉ số m
 Ra:
   work/exposure.json        {"ref": e tham chiếu, "e": [e_i]}  (dùng bởi 05, 09 và trang xem để dựng lại phơi sáng của camera thật)
   work/dataset_eq/images/   ảnh đã chia cho exp(e_i - ref), vùng sáng nén mềm để không cháy
+Trôi tích luỹ: dưới gầm cầu vượt, trần cầu chiếm giữa khung và trôi nhanh nên tỉ số bị lệch; cộng dồn giữ nguyên độ lệch đó tới hết video
+(ca 03: +0,46 log sau một gầm cầu, trong khi độ sáng ảnh trước và sau gần như nhau). `exposure_hp_s` trong case.json (giây) bỏ phần trôi
+chậm hơn quãng đó: e_i trừ đi bản làm mượt Gauss của chính nó. Một điểm trong cảnh chỉ được thấy vài giây nên nhất quán cục bộ vẫn giữ.
+Mặc định 0 (tắt), ca 02 không đổi.
 Dùng: python3 pipeline/03b_exposure.py [--write-images]
 """
 import cv2, numpy as np, os, sys, json
@@ -51,6 +55,11 @@ def main():
         steps.append(g if n > 2000 else 0.0)
         prev = cur
     e = np.cumsum(steps)
+    CFG = json.load(open('case.json')) if os.path.exists('case.json') else {}
+    hp = float(CFG.get('exposure_hp_s', 0)) * float(CFG.get('fps', 6))
+    if hp > 0:
+        from scipy.ndimage import gaussian_filter1d
+        e = e - gaussian_filter1d(e, hp, mode='nearest'); e -= e[0]
     ref = float(np.median(e))
     json.dump({'ref': round(ref, 4), 'e': [round(float(x), 4) for x in e]}, open('work/exposure.json', 'w'))
     print(f'phơi sáng: khoảng {e.min():.3f}…{e.max():.3f} (log), tham chiếu {ref:.3f}, bước lớn nhất {np.abs(steps).max():.3f} ở khung {int(np.abs(steps).argmax())}')

@@ -29,6 +29,7 @@ pycolmap.match_sequential(db, pairing_options=po)
 print('ghép cặp', round(time.time() - t), 's', flush=True); t = time.time()
 op = pycolmap.IncrementalPipelineOptions(); op.num_threads = 2
 op.ba_refine_principal_point = os.environ.get('REFINE_PP', '1') == '1'   # REFINE_PP=0 nếu tâm ảnh trôi
+op.ba_refine_focal_length = os.environ.get('REFINE_F', '1') == '1'   # REFINE_F=0: chốt tiêu cự. Xe chỉ chạy thẳng về trước thì tiêu cự gần như không quan sát được và trôi tự do (ca 03: fx 2028, fy 897); dò tiêu cự bằng tools/focal_sweep.py
 recs = pycolmap.incremental_mapping(db, IMG, out, options=op)
 print('dựng', round(time.time() - t), 's', flush=True)
 for k, r in recs.items(): print(k, r.summary())

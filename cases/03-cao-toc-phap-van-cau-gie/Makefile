@@ -45,7 +45,7 @@ measure:  ; FR=$(FR) node measure/measure.js $(V) "" && $(PY) measure/score.py $
 # Chấm điểm khách quan: dựng lại mặt đường, dải phân cách và splat KHÔNG dùng khung i % 10 == 0 (Brush --eval-split-every 10 giữ đúng các khung này),
 # vào work/ho/viewer, rồi đo trên 5 khung đó. Cần work/splat/r12k_ho.ply (lượt huấn luyện giữ khung). Sau đó chạy lại `make post` cho bản đăng.
 holdout:
-	rm -rf work/ho && mkdir -p work/ho && cp -r viewer work/ho/viewer && ln -s .. work/ho/work && ln -s ../../pipeline work/ho/pipeline
+	rm -rf work/ho && mkdir -p work/ho && cp -r viewer work/ho/viewer && ln -s .. work/ho/work && ln -s ../../pipeline work/ho/pipeline && ln -s ../../case.json work/ho/case.json
 	cd work/ho && HOLDOUT=10 $(PY) pipeline/05_road_mosaic.py && $(PY) pipeline/06_road_band.py && $(PY) pipeline/07_road_edges.py && $(PY) pipeline/08_road_clean.py && HOLDOUT=10 $(PY) pipeline/09_barrier.py && HOLDOUT=10 $(PY) pipeline/10b_sky.py
 	$(PY) pipeline/12_filter_splats.py work/splat/r12k_ho.ply work/splat/r12kf_ho.ply && node pipeline/13_to_spz.js work/splat/r12kf_ho.ply work/ho/viewer/scene.wasm 3
 	cd work/ho && $(PY) pipeline/16_tiles.py

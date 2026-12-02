@@ -2,8 +2,9 @@
 
 Mặc định dùng RT-DETRv2 (Apache-2.0): che cả hộp của xe, nới 12 điểm ảnh, thêm dải bóng đổ dưới gầm. Che theo hộp rộng hơn che theo hình xe,
 nghĩa là bỏ thêm chút mặt đường quanh xe; với cao tốc, phần bỏ thêm này có ở các khung khác nên không thiếu dữ liệu.
+Nếu đã có work/seg/det_rtdetr.json (bước 14 detect) thì dùng lại hộp trong đó.
 DET=yolo dùng YOLO11m-seg (cần tự cài `ultralytics`, giấy phép AGPL-3.0) để che theo đúng hình xe; đó là cách đã sinh mặt nạ cho bộ dữ liệu POC."""
-import glob, os, numpy as np, cv2
+import glob, os, json, numpy as np, cv2
 
 st = cv2.imread('pipeline/static_mask.png', 0) > 127
 os.makedirs('work/dataset/masks', exist_ok=True)
@@ -28,6 +29,16 @@ if DET == 'yolo':
         mk &= cv2.dilate(dyn, np.ones((21, 21), np.uint8)) == 0
         for b in r.boxes.xyxy.numpy(): shadow(mk, *b)
         return 1
+elif os.path.exists('work/seg/det_rtdetr.json'):   # đã nhận dạng ở bước 14 (detect): dùng lại, khỏi chạy mạng lần hai
+    _D = {d['name']: d['det'] for d in json.load(open('work/seg/det_rtdetr.json'))}
+
+    def dyn_boxes(f, mk):
+        n = 0
+        for d in _D.get(os.path.basename(f), []):
+            if d['s'] < 0.15 or d['c'] not in CLASSES: continue
+            x0, y0, x1, y1 = d['b']; p = 12
+            mk[max(0, int(y0) - p):int(y1) + p, max(0, int(x0) - p):int(x1) + p] = False; shadow(mk, x0, y0, x1, y1); n = 1
+        return n
 else:
     import torch
     from PIL import Image

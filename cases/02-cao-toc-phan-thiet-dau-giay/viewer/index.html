@@ -107,7 +107,7 @@ body.split #svid::after{content:"";position:absolute;left:0;right:0;bottom:-1px;
 <div id="tagv">Camera ảo</div><div id="fps"></div>
 <div class="g" id="pip"><canvas id="pc" width="960" height="540"></canvas><span>Video gốc</span></div>
 <div id="chap"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div><div id="stats"></div><div id="capw"><div id="eye"></div><div id="cap"></div></div><div id="hint">Kéo ngang để xoay quanh xe · kéo dọc để lên cao · cuộn để lại gần</div>
-<div class="g" id="dash"><div><span id="spd">0</span><small>km/h</small></div><div><div id="st">Cao tốc Phan Thiết – Dầu Giây</div><div id="nx"></div><small>Xuân Quế, Đồng Nai</small></div></div>
+<div class="g" id="dash"><div><span id="spd">0</span><small>km/h</small></div><div><div id="st">Cao tốc Phan Thiết – Dầu Giây</div><div id="nx"></div><small id="place">Xuân Quế, Đồng Nai</small></div></div>
 <div class="g" id="ctl"><button data-m="show" aria-pressed="true">Trình diễn</button><button data-m="drive" aria-pressed="false">Tự lái</button><span class="sep" aria-hidden="true"></span><button id="bsp" aria-pressed="false" title="Video gốc ở trên, cảnh dựng ở dưới (vẫn xoay, zoom được)">Trên dưới</button><button id="bh" aria-pressed="false" title="Nhìn từ trên cao, kéo để xoay quanh xe">Trên cao</button><button id="bw" aria-pressed="true" title="Bật tắt lớp rừng dựng bù">Rừng dựng bù</button><button id="bt2" aria-pressed="true" title="Bật tắt các xe thật camera đã thấy trong video">Xe thật</button><button id="bp" aria-label="Tạm dừng" title="Tạm dừng hoặc chạy tiếp (phím cách)"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path id="bpi" d="M3 2h3v10H3zM8 2h3v10H8z"/></svg></button></div>
 <div id="cred">Xe: “Ferrari 458 Italia” · vicent091036 (ví dụ three.js) · “Car Concept” · Eric Chadwick / Khronos, CC BY 4.0 · Cây: ez-tree · Daniel Greenheck, MIT</div>
 <div class="g" id="mini"><canvas id="mc" width="312" height="312"></canvas></div>
@@ -122,6 +122,8 @@ import { Tree } from 'ez-tree';
 import { govInit, govDecide } from './governor.js';
 import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, SplatEditRgbaBlendMode } from '@sparkjsdev/spark';
 const STG = [['bắt đầu', performance.now()]], stg = n => STG.push([n, performance.now()]); new MutationObserver(() => stg(document.getElementById('lt').textContent)).observe(document.getElementById('lt'), { childList: true, characterData: true, subtree: true });
+const CASE = Object.assign({ name: 'Cao tốc Phan Thiết – Dầu Giây', place: 'Xuân Quế, Đồng Nai', direction: 'Hướng Dầu Giây', forest: true }, await fetch('case.json').then(r => r.ok ? r.json() : {}).catch(() => ({})));   /* mô tả ca: tên tuyến, nơi, hướng đi, có rừng sinh bù hay không */
+for (const [id, v] of [['st', CASE.name], ['tp', CASE.name + ' · dựng lại từ một video'], ['place', CASE.place]]) { const e = document.getElementById(id); if (e) e.textContent = v; }
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id), HAZE = new THREE.Color(0xcfdbe6), BR = +(Q.get('br') || 250);   /* bán kính đảo thực tại (m). v22 đo trên khung giữ lại, không rừng sinh bù: 74 m → 19,99 dB, 150 m → 20,81 dB, 250 m → 21,77 dB; 250 m có rừng sinh bù → 22,12 dB (EXPERIMENTS) */
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 { // hạt phim: một ô nhiễu nhỏ lát kín màn hình
@@ -413,7 +415,7 @@ function updTraffic(dt, t, cp, vis) { const on2 = $('bt2').getAttribute('aria-pr
     g.visible = true; g.position.set(c.x - hd.z * r.lat, groundY(tt), c.z + hd.x * r.lat); g.rotation.set(0, Math.atan2(-hd.x * dir, -hd.z * dir), 0, 'YXZ'); g.scale.setScalar(1 / SCALE);
     const dc = g.position.clone().sub(camera.position); if (dc.dot(camFwd.set(0, 0, -1).applyQuaternion(camera.quaternion)) < 0.4 && dc.length() < 7) g.visible = false;
     for (const w of r.veh.wheels) w.rotation.x = -(dir * s) / r.veh.R; } }
-let wallsUser = Q.get('w') !== '0'; walls.visible = wallsUser; $('bw').setAttribute('aria-pressed', String(wallsUser)); $('bw').onclick = () => { wallsUser = !wallsUser; walls.visible = wallsUser; $('bw').setAttribute('aria-pressed', String(wallsUser)); };
+let wallsUser = Q.get('w') === '1' || (Q.get('w') !== '0' && CASE.forest !== false); walls.visible = wallsUser; $('bw').setAttribute('aria-pressed', String(wallsUser)); $('bw').onclick = () => { wallsUser = !wallsUser; walls.visible = wallsUser; $('bw').setAttribute('aria-pressed', String(wallsUser)); };
 
 // ── Ô so sánh: khung hình thật của video, chạy đồng bộ (5 tờ ảnh, mỗi tờ 8 × 7 khung) ──
 const sheets = [], pc = $('pc').getContext('2d'), hi = new Image(); hi.src = 'src_hi.jpg'; const HI0 = 8; for (let s = 0; s < Math.ceil(F.length / 56); s++) { const im = new Image(); im.src = `src_${s}.jpg`; sheets.push(im); }
@@ -432,15 +434,16 @@ function drawMini(t, cp, hd) { const W = 312, k = 1.15; mc.setTransform(1, 0, 0,
 // ── Kịch bản trình diễn: các cảnh máy nối nhau, chỉ đi qua góc nhìn đã kiểm là sạch ──
 const RATE = 1.0, T0 = 1.6, SHOW_LEN = 48;
 const SHOTS = [ // [bắt đầu (giây), lùi, cao, lệch ngang, nhìn xa phía trước, góc mở, lời dẫn, tên chương, số liệu]
-  [0.0, 0, 0, 0, 0, 0, 'Một video hành trình. Một camera. 67 giây.', 'Đầu vào', null],
+  [0.0, 0, 0, 0, 0, 0, `Một video hành trình. Một camera. ${Math.round(LEN)} giây.`, 'Đầu vào', null],
   [4.6, 6.6, 2.3, 0.0, 9, 56, 'Cao tốc được dựng lại thành không gian 3D', 'Dựng lại', [[400, 'khung hình'], [0, 'nghìn điểm 3D'], [0, 'mét cao tốc']]],
   [11.0, 6.4, 2.2, 1.1, 10, 56, 'Camera ảo bám đuôi: góc nhìn chưa từng được quay', 'Camera ảo', null],
   [19.0, 5.4, 1.1, -1.6, 12, 50, 'Hạ thấp, áp sát mặt đường dựng lại từ video', 'Áp sát', null],
   [27.0, 11, 4.6, 0.6, 14, 60, 'Sau: rừng cao su hai bên được trồng bù theo đúng bìa rừng đo được', 'Dựng bù', [[0, 'cây cao su'], [0, 'mét bìa rừng']]],
   [36.0, 6.6, 2.3, -0.5, 9, 56, 'Dữ liệu vào càng dồi dào, thực tại càng sắc nét', 'Tầm nhìn', [[1, 'camera hôm nay'], [8, 'camera trên xe Tesla']]],
   [SHOW_LEN, 6.2, 2.2, -0.5, 7, 56, '', '', null]];
+if (CASE.forest === false) SHOTS[4].splice(6, 3, 'Hai bên đường: nhà, cây, cột điện đều dựng lại từ chính video', 'Hai bên', null);   /* ca không có rừng sinh bù */
 const T_IN = 1.1, T_OUT = 4.6;                       // 0–1,1 s: tấm tên; tới 4,6 s: video thật giữa màn hình rồi camera lùi ra
-SHOTS[1][8][1][0] = A.points_k ?? 0; SHOTS[1][8][2][0] = Math.round(A.length_m); if (HJ) SHOTS[4][8] = [[NTREE, 'cây cao su'], [Math.round(HJ.edge_m), 'mét bìa rừng đo được']];
+SHOTS[1][8][1][0] = A.points_k ?? 0; SHOTS[1][8][2][0] = Math.round(A.length_m); if (HJ && CASE.forest !== false) SHOTS[4][8] = [[NTREE, 'cây cao su'], [Math.round(HJ.edge_m), 'mét bìa rừng đo được']];
 let SPLIT = false, NOVID = false; const SV = $('sv'), SVC = $('svc').getContext('2d');
 // media.json: {"video": "real.mp4"} khi có video gốc đặt cạnh trang; {"video": null} thì nửa trên dùng các tờ khung hình nhỏ (src_*.jpg) đã có sẵn
 let MEDIA = { video: null }; fetch('media.json').then(r => r.ok ? r.json() : null).then(m => { if (m) MEDIA = m; if (MEDIA.video) { NOVID = false; SV.hidden = false; $('svc').hidden = true; $('svl').innerHTML = '<i></i>Video gốc<small>chạy cùng thời điểm với cảnh dựng bên dưới</small>'; if (SPLIT && !SV.src) setSplit(true); } }).catch(() => {});
@@ -497,7 +500,7 @@ function frame(dt, now) {
     kOrig = 1 - sstep(T_OUT, T_OUT + 3.6, tau); const o = origPose(t); mm.lookAt(o.p, o.p.clone().add(o.fwd), o.up); qa.setFromRotationMatrix(mm); cam = { p: o.p.clone().lerp(ch.p, 1 - kOrig), q: qa.clone().slerp(ch.q, 1 - kOrig) }; cam.p.y += Math.sin(Math.PI * (1 - kOrig)) * 1.1;
     carA = sstep(4.9, 5.7, (1 - kOrig) * 6.4); R = mix(7, BR, sstep(T_OUT - 0.2, T_OUT + 4.6, tau)); if (tau < T_OUT - 0.2) R = BR; rt = sstep(T_OUT + 2.9, T_OUT + 5.4, tau);
     const rk = clamp((tau - (T_OUT - 0.2)) / 4.2, 0, 1); ring.material.opacity = rk > 0 && rk < 1 ? (1 - rk) * 0.85 : 0; ring.scale.setScalar(mix(4, 52, rk)); ring.position.set(cp.x, cp.y + 0.09, cp.z);
-    const T_END = SHOW_LEN - 4.6, ending = tau > T_END; $('fade').style.opacity = ending || tau < T_IN ? 1 : 0; if (ending !== endNow && (ending || tau > 0.02)) { endNow = ending; $('th').textContent = ending ? 'Một video. Một cung cao tốc.' : 'Reality View'; $('tp').textContent = ending ? 'Bước kế tiếp: nhiều camera · cả tuyến · sắc nét hơn' : 'Cao tốc Phan Thiết – Dầu Giây · dựng lại từ một video'; }
+    const T_END = SHOW_LEN - 4.6, ending = tau > T_END; $('fade').style.opacity = ending || tau < T_IN ? 1 : 0; if (ending !== endNow && (ending || tau > 0.02)) { endNow = ending; $('th').textContent = ending ? 'Một video. Một cung cao tốc.' : 'Reality View'; $('tp').textContent = ending ? 'Bước kế tiếp: nhiều camera · cả tuyến · sắc nét hơn' : CASE.name + ' · dựng lại từ một video'; }
     $('title').classList.toggle('on', (tau < T_IN - 0.15 && tau > 0.02) || (tau > T_END + 0.7 && tau < SHOW_LEN - 0.5)); $('pip').style.opacity = tau < T_IN - 0.1 || ending ? 0 : 1; for (const id of ['dash', 'mini', 'chap', 'tagv', 'fps']) $(id).style.opacity = ending ? 0 : 1; shotIdx = i; $('tagv').textContent = kOrig > 0.5 ? 'Dựng lại · đúng góc camera gốc' : 'Camera ảo' + ($('bt2').getAttribute('aria-pressed') === 'true' ? ' · xe thật từ video' : '');
     } else { if (!hold) tPath += dt * RATE; if (tPath > LEN - 4) tPath = 3; t = tPath; const cp = posAt(t); cp.y = groundY(t); const ek = 1 - Math.exp(-dt * 7); drive.yaw += (drive.ty - drive.yaw) * ek; drive.h += (drive.th - drive.h) * ek; drive.dist += (drive.td - drive.dist) * ek;
     const hd = heading(t), hv = heading(t).applyAxisAngle(UPY, drive.yaw), up01 = sstep(3.5, 9, drive.h);
@@ -516,12 +519,12 @@ function frame(dt, now) {
   if (walls.visible) { const chH = camera.position.y - cp.y; updForest(arcAtT(t), false, wideW ? chH > 3.6 : chH > 4.6);   /* camera thấp: rừng thật dựng từ video che gần hết cây sinh ra, chỉ cần cây 3D ở quãng gần; camera cao mới mở rộng */ for (const tv of treeVar) tv.tr.update(now * 0.001); }
   updRoute(t); route.material.uniforms.t.value = now * 0.001; route.material.uniforms.a.value = rt * (mode === 'show' ? 1 : 1);
   const big = mode === 'show' && tau < T_OUT - 0.3; $('pip').classList.toggle('big', big); if (!SKIP2D) { if (!SPLIT) drawPip(t, big || $('pip').offsetWidth > 300); drawMini(t, cp, hd); } $('spd').textContent = Math.round(spd * 3.6);
-  $('nx').textContent = `Hướng Dầu Giây · ${(arcAtT(t) / 1000).toFixed(2)} km đã đi`;
+  $('nx').textContent = `${CASE.direction} · ${(arcAtT(t) / 1000).toFixed(2)} km đã đi`;
   // quầng nắng: bám theo vị trí mặt trời trên màn hình
   sv.copy(camera.position).addScaledVector(sunW, 500).project(camera); const so = sv.z < 1 ? clamp(1.25 - Math.max(Math.abs(sv.x), Math.abs(sv.y)) * 0.6, 0, 1) : 0, sunO = so * 0.35 * (mode === 'drive' ? 1 - hiK : 1); if (POSTON) { post.U.sunA.value = sunO; post.U.sunP.value.set(sv.x * 0.5 + 0.5, sv.y * 0.5 + 0.5); } else { const se = $('sun'); se.style.opacity = sunO; se.style.left = (sv.x * 0.5 + 0.5) * 100 + '%'; se.style.top = (-sv.y * 0.5 + 0.5) * 100 + '%'; }
   if (CMP !== null) {   // chế độ đo: camera ảo đứng đúng vị trí và ống kính của camera thật ở khung CMP, tắt mọi thứ không thuộc cảnh (xe, giao thông, vệt dẫn, giao diện)
     const i = clamp(CMP | 0, 0, P.length - 1); camera.position.copy(P[i]); mm.lookAt(P[i], P[i].clone().add(FW[i]), UP[i]); camera.quaternion.setFromRotationMatrix(mm); setProj(1, 56);
-    car.visible = false; traffic.visible = false; route.visible = false; ring.material.opacity = 0; walls.visible = Q.get('w') !== '0'; topBox.position.set(0, 900, 0); topBox.updateMatrixWorld(true); sky.position.copy(camera.position);
+    car.visible = false; traffic.visible = false; route.visible = false; ring.material.opacity = 0; walls.visible = Q.get('w') === '1' || (Q.get('w') !== '0' && CASE.forest !== false); topBox.position.set(0, 900, 0); topBox.updateMatrixWorld(true); sky.position.copy(camera.position);
     scene.traverse(o => { if (o.isMesh && o.material.uniforms && o.material.uniforms.R && o.material.uniforms.map) o.visible = Q.get('road') !== '0'; });
     const cc = posAt(i / FPS + 0.5); gnd.position.set(P[i].x, P[i].y - CAMH - 2.5, P[i].z); bubble.position.set(cc.x, P[i].y, cc.z); bubble.radius = Q.get('haze') === '0' ? 1e4 : BR + 12; bubble.updateMatrixWorld(true); gndU.car.value.copy(bubble.position); gndU.R.value = bubble.radius; if (roadU) { roadU.car.value.copy(bubble.position); roadU.R.value = bubble.radius; }
     if (Q.get('haze') === '0') { scene.fog.near = 1e4; scene.fog.far = 2e4; }

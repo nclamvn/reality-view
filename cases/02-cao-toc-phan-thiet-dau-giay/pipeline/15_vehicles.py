@@ -5,6 +5,9 @@ dấu tốc độ cho biết cùng chiều hay ngược chiều; vị trí ngang
 import json, numpy as np
 from scipy.spatial import cKDTree
 A = json.load(open('viewer/align.json')); C = A['cam']; F = A['frames']; RJ = json.load(open('viewer/road.json')); import os; T = json.load(open(os.environ.get('TR', 'work/seg/tracks_rtdetr.json'))); FPS = 6; CAMH = 1.45
+CFG = json.load(open('case.json')) if os.path.exists('case.json') else {}
+# hình học ngang của tuyến: MED = mép trái lòng đường mình (chân dải phân cách giữa), lấy từ case.json hoặc trung vị đo được ở road.json; LW = bề rộng làn
+MED = float(CFG.get('median_lat', np.median(RJ['lo']))); HI = float(np.median(RJ['hi'])); LW = float(CFG.get('lane_w', 3.75))
 P = np.array([f['p'] for f in F]); FW = np.array([f['fwd'] for f in F]); UP = np.array([f['up'] for f in F]); RT = np.cross(FW, UP)
 cum = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, [0, 2]], axis=0), axis=1))]; u = np.arange(0, cum[-1], 0.25); Tp = np.stack([np.interp(u, cum, P[:, k]) for k in range(3)], 1)
 # kéo dài quỹ đạo 300 m về hai đầu (thẳng theo hướng đầu/cuối) để xe ở xa phía trước điểm cuối vẫn có toạ độ quãng đường đúng
@@ -27,15 +30,15 @@ for i, fr in enumerate(T):
         sw, lw, _ = to_road(Xw); X = Xw
         if Xg is not None:
             sg_, lg, _ = to_road(Xg); zg = (Xg - P[i]) @ FW[i]
-            if lw > -6.0 and 2 < zg < 120: X = Xg                                # xe cùng phía dải phân cách: đáy hộp chạm đường thật
+            if lw > MED + 0.3 and 2 < zg < 120: X = Xg                                # xe cùng phía dải phân cách: đáy hộp chạm đường thật
         s, lat, _ = to_road(X); hgt = (y1 - y0) * ((X - P[i]) @ FW[i]) / C['fy']
         # giao của tia (qua tâm hộp, nằm ngang) với tim lòng đường chiều ngược lại (lệch −11,1 m): dùng cho xe bên kia dải phân cách
         so = None
         for zz in np.arange(5, 260, 1.0):
             Xo = P[i] + ray_w * zz; s_, l_, _ = to_road(Xo)
-            if l_ < -11.1: so = s_; break
+            if l_ < MED - 4.8: so = s_; break
         EVI.setdefault(d['id'], []).append((i, d['b'], d['s'])); obs.setdefault(d['id'], []).append((i / FPS, s, lat, d['c'], d['s'], d['rgb'], hgt, zw, (X - P[i]) @ FW[i], sw, lw, so if so is not None else np.nan))
-LS, LO = [0.0, -4.0], [-9.3, -12.9]; out = []
+LS = sorted([k * LW for k in range(-6, 7) if MED + 1.6 <= k * LW <= HI - 1.6] or [0.0], key=lambda x: (abs(x), x)); LO = [round(MED - 3.0, 2), round(MED - 6.6, 2)]; out = []   # làn mình trước, rồi làn trái, làn phải
 for tid, o in obs.items():
     o = np.array([[a[0], a[1], a[2], a[6], a[8]] for a in o]); cls = [a[3] for a in obs[tid]]; rgb = np.median(np.array([a[5] for a in obs[tid] if sum(a[5])]), 0) if any(sum(a[5]) for a in obs[tid]) else np.array([180, 180, 180])
     if len(o) < 4: continue
@@ -45,7 +48,7 @@ for tid, o in obs.items():
     if len(t) >= 4:
         kw = np.polyfit(t, swa, 1)[0]
         soa = np.array([a[11] for a in obs[tid]])
-        if np.median(lwa) < -5.5 and np.isfinite(soa).sum() >= 3: ok_ = np.isfinite(soa); t, s, lat = t[ok_], soa[ok_], np.full(ok_.sum(), -12.9); o = o[ok_]
+        if np.median(lwa) < MED + 0.8 and np.isfinite(soa).sum() >= 3: ok_ = np.isfinite(soa); t, s, lat = t[ok_], soa[ok_], np.full(ok_.sum(), -12.9); o = o[ok_]
     # đường thẳng chống nhiễu: lặp bỏ điểm lệch
     keep = np.ones(len(t), bool)
     for _ in range(3):
@@ -53,11 +56,11 @@ for tid, o in obs.items():
         k, b = np.polyfit(t[keep], s[keep], 1); res = np.abs(s - (k * t + b)); thr = max(3.0, 2.5 * np.median(res[keep])); keep = res < thr
     if keep.sum() < 3: continue
     k, b = np.polyfit(t[keep], s[keep], 1); zk = o[keep, 4]; nearm = keep & (o[:, 4] < 50); lm = float(np.median(lat[nearm] if nearm.sum() >= 3 else lat[keep])); H = float(np.median(o[keep, 3]))   # vị trí ngang: ưu tiên các lần đo gần (chính xác hơn)
-    opp = k < -2 or lm < -6.5 or lm <= -12.8; lanes = LO if opp else LS; ln = int(np.argmin([abs(lm - L) for L in lanes]))
+    opp = k < -2 or lm < MED - 0.2 or lm <= MED - 6.5; lanes = LO if opp else LS; ln = int(np.argmin([abs(lm - L) for L in lanes]))
     # vết ngắn hoặc tốc độ phi lý (xe nhỏ ở xa, đo theo bề ngang hộp): dùng tốc độ điển hình trên cao tốc, neo vị trí vào trung vị các lần đo
     k_raw = float(k)   # tốc độ khớp được trước khi thay bằng giá trị điển hình: dùng cho cổng vật đứng yên
     if keep.sum() < 10 or abs(k) > 38: k = -24.0 if opp else float(np.clip(k, 20, 36)); b = float(np.median(s[keep] - k * t[keep]))
-    if opp and lm > -7: lm = -12.9
+    if opp and lm > MED - 0.7: lm = LO[1]
     big_frac = np.mean([c_ in (5, 7) for c_ in cls]); kind = 'truck' if big_frac >= 0.4 or ((H > 2.6 or opp) and big_frac > 0) else 'car'   # đa số lần nhận dạng là xe tải/khách thì là xe tải
     out.append(dict(id=int(tid), kind=kind, dir='O' if opp else 'S', lane=ln, lat=round(lm, 2), lat_meas=round(lm, 2), rgb=[int(v) for v in rgb], t0=round(float(t[keep].min()), 2), t1=round(float(t[keep].max()), 2), v=round(float(k), 2), b=round(float(b), 2), n=int(keep.sum()), h=round(H, 2),
                     zmin=round(float(o[keep, 4].min()), 1), zmax=round(float(o[keep, 4].max()), 1), smax=round(float(max(a[4] for a in obs[tid])), 3), k_raw=round(k_raw, 2)))
@@ -76,11 +79,11 @@ for i, fr in enumerate(T):
         if ray[1] < -1e-3:
             g = P[i][1] - CAMH
             for _ in range(3): tt_ = (g - P[i][1]) / ray[1]; Xg = P[i] + ray * tt_; _, lg, g = to_road(Xg)
-        if not (lg < -5.3 or lw < -5.0) or uu > C['cx'] + 60: continue
+        if not (lg < MED + 1.0 or lw < MED + 1.3) or uu > C['cx'] + 60: continue
         so = None
         for zz in np.arange(5, 300, 1.0):
             s_, l_, _ = to_road(P[i] + ray_w * zz)
-            if l_ < -11.1: so = s_; break
+            if l_ < MED - 4.8: so = s_; break
         if so is not None: OD.append((i / FPS, so, d['c'], d['s'], d['rgb'], i, 0.3 if x0 <= 2 else (y1 - y0) / max(x1 - x0, 1), d['b']))
 groups = []
 for o_ in sorted(OD, key=lambda q: q[0]):
@@ -96,7 +99,7 @@ for g in groups:
     if not -40 < k < -12: k = -24.0
     b = float(np.median(s_ - k * t_)); cls = [q[2] for q in g]; rgbs = [q[4] for q in g if sum(q[4])]; rgb = np.median(np.array(rgbs), 0).astype(int).tolist() if rgbs else [200, 200, 200]
     kind = 'truck' if np.median([q[6] for q in g]) > 0.45 else 'car'   # phần nhô trên dải phân cách: xe tải cao (hộp gần vuông), xe con thấp (hộp dẹt)
-    out.append(dict(id=10000 + len(out), kind=kind, dir='O', lane=1 if kind == 'truck' else 0, lat=-12.9 if kind == 'truck' else -9.3, lat_meas=None, rgb=rgb, t0=round(float(t_.min()), 2), t1=round(float(t_.max()), 2), v=round(float(k), 2), b=round(b, 2), n=len(g), h=0, zmin=0, zmax=0, frames=[q[5] for q in g], k_raw=round(k_raw, 2) if k_raw == k_raw else None, smax=round(float(max(q[3] for q in g)), 3)))
+    out.append(dict(id=10000 + len(out), kind=kind, dir='O', lane=1 if kind == 'truck' else 0, lat=LO[1] if kind == 'truck' else LO[0], lat_meas=None, rgb=rgb, t0=round(float(t_.min()), 2), t1=round(float(t_.max()), 2), v=round(float(k), 2), b=round(b, 2), n=len(g), h=0, zmin=0, zmax=0, frames=[q[5] for q in g], k_raw=round(k_raw, 2) if k_raw == k_raw else None, smax=round(float(max(q[3] for q in g)), 3)))
     EV_OUT[out[-1]['id']] = [(q[5], q[7], q[3]) for q in g]
 # cổng hợp lý: vết cùng chiều chạy dưới 40 km/h trên cao tốc gần như chắc là vật đứng yên bị nhận nhầm (giá long môn, biển báo trên cao);
 # vết ngược chiều có mã mà tốc độ khớp được dưới 30 km/h là khớp hỏng (xe bị dải phân cách che), để nhóm gom tay bên dưới đảm nhận
@@ -127,7 +130,7 @@ for r, qid in dup:   # bản trùng nhận ra xe tải thì bản giữ lại c�
     same_vehicle = (r['dir'] == 'O' and q['dir'] == 'O') or (r['dir'] == 'S' and q['dir'] == 'S' and r['t1'] > q['t1'] + 1.0)   # trùng ngược chiều, hoặc vết cùng chiều nối tiếp
     if same_vehicle and r['kind'] == 'truck' and q['kind'] == 'car':
         q['kind'] = 'truck'
-        if q['dir'] == 'O': q['lane'] = 1; q['lat'] = -12.9
+        if q['dir'] == 'O': q['lane'] = 1; q['lat'] = LO[1]
 dup_ids = {r['id'] for r, _ in dup}
 # hai vết cùng chiều của một xe (bộ bám vết đứt rồi nối lại): giữ phần không chồng lấn của vết yếu hơn để xe không biến mất giữa chừng
 for r, qid in dup:

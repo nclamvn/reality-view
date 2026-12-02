@@ -10,7 +10,8 @@ if cmd == 'align':
     A = json.load(open('viewer/align.json')); P = np.array([f['p'] for f in A['frames']]); FPS = 6
     v = np.linalg.norm(np.diff(P, axis=0), axis=1) * FPS * 3.6; med = float(np.median(v)); rms = A['geo']['rms_m']
     print(f'tốc độ trung vị {med:.0f} km/h (p10–p90 {np.percentile(v, 10):.0f}–{np.percentile(v, 90):.0f}) · lệch OSM {rms} m · dài {A["length_m"]} m')
-    lo, hi = float(os.environ.get('V_MIN', 60)), float(os.environ.get('V_MAX', 130))
+    CFG = json.load(open('case.json')) if os.path.exists('case.json') else {}; vr = CFG.get('v_kmh', [60, 130])
+    lo, hi = float(os.environ.get('V_MIN', vr[0])), float(os.environ.get('V_MAX', vr[1]))
     if not lo <= med <= hi: fail(f'tốc độ {med:.0f} km/h ngoài [{lo:.0f}, {hi:.0f}] của loại đường: tỉ lệ mét sai')
     if rms > float(os.environ.get('RMS_MAX', 15)): fail(f'quỹ đạo lệch tuyến OSM {rms} m: chọn sai đoạn tuyến hoặc sai điểm bắt đầu')
 elif cmd == 'scores':

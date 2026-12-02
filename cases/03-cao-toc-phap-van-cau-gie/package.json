@@ -1,0 +1,12 @@
+{
+  "name": "reality-view-cao-toc",
+  "private": true,
+  "description": "Dựng lại 2 km cao tốc Phan Thiết – Dầu Giây từ một video camera hành trình: pipeline, trang xem, bộ đo",
+  "scripts": {
+    "serve": "node tools/serve.js 8767",
+    "test": "node tests/governor.test.mjs && node tools/smoke.js",
+    "measure": "node measure/measure.js",
+    "shoot": "node tools/shoot.js"
+  },
+  "devDependencies": { "playwright": "1.63.0" }
+}

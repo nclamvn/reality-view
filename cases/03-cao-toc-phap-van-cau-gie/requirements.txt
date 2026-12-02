@@ -1,0 +1,13 @@
+# Python 3.10+ · các phiên bản đã dùng để dựng POC
+numpy==2.5.3
+scipy==1.18.1
+opencv-python==5.0.0
+pillow==12.3.0
+pycolmap==4.2.1
+torch==2.15.0            # bản CPU đủ dùng cho bước 02, 14 và đo LPIPS
+torchvision==0.29.2
+transformers==5.25.0     # RT-DETRv2 (PekingU/rtdetr_v2_r50vd, Apache-2.0), tự tải trọng số từ Hugging Face lần đầu
+huggingface_hub
+safetensors
+lpips==0.1.4             # đo LPIPS-VGG (measure/lpips_vgg.py)
+# tuỳ chọn, giấy phép AGPL-3.0, không cài mặc định: ultralytics (DET=yolo ở bước 02)

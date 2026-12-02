@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Huấn luyện Gaussian Splatting bằng Brush (https://github.com/ArthurBrussee/brush, Apache-2.0), chạy trên máy có GPU (đã dùng: MacBook Pro M1 Max, ~35 phút).
+# Đầu vào: work/dataset_eq/{images (đã cân phơi sáng, bước 03b), masks, sparse}. Đầu ra: work/splat/r12k.ply → bước 12 lọc thành r12kf.ply.
+# HOLDOUT=10: giữ lại mỗi khung thứ 10 (khung 0, 10, 20 …) khỏi huấn luyện để chấm điểm khách quan → work/splat/r12k_ho.ply (dùng cho `make holdout`).
+# Dùng: [HOLDOUT=10] pipeline/11_train_splat.sh [đường_dẫn_brush=brush]
+set -euo pipefail
+BRUSH=${1:-brush}; DS=work/dataset_eq; [ -d "$DS/images" ] || DS=work/dataset
+if [ -n "${HOLDOUT:-}" ]; then OUT=work/splat/ho; EXTRA="--eval-split-every $HOLDOUT --eval-every 12000 --eval-save-to-disk"; NAME=r12k_ho.ply
+else OUT=work/splat/full; EXTRA=""; NAME=r12k.ply; fi
+mkdir -p "$OUT"
+"$BRUSH" "$DS" --total-steps 12000 --max-resolution 1600 --max-splats 900000 --growth-stop-iter 9000 --export-every 4000 --export-path "$OUT" $EXTRA
+cp "$OUT/export_12000.ply" "work/splat/$NAME"

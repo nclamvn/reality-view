@@ -1,0 +1,7 @@
+{
+ "_mo_ta": "Duyệt tay trên tờ kiểm tools/vehicle_sheet.py (2/12/2026). Mã xe theo work/seg/det_rtdetr.json hiện tại; nhận dạng lại thì mã đổi, phải duyệt lại.",
+ "bo": {
+  "10042": "nhóm gom tay chủ yếu là bóng tối dưới cầu vượt ở điểm tụ (khung 293–320), không phải xe",
+  "54": "hộp 13–15 điểm ảnh ở điểm tụ khung 380–397, không xác nhận được là xe"
+ }
+}

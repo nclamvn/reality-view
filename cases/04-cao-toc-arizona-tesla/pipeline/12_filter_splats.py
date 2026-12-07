@@ -34,6 +34,7 @@ kB = (lat2 < LOb + 0.35) & (lat2 > LOb - 1.4) & (y > -0.3) & (y < 1.55) & (d < 6
 kR = (lat2 > LOb + 0.2) & (lat2 < HIb - 0.05) & (y < 0.55) & (d < 60)
 kG = (lat2 > LOb) & (lat2 < HIb + 0.3) & (y < 2.5) & greenish & (d < 60)
 kE = (lat2 > HIb - 0.3) & (lat2 < HIb + 1.2) & (y < 0.8) & (sc.max(1) > 0.35) & (d < 60)          # vệt lớn ở mép cỏ/nhựa
+if (json.load(open('case.json')) if os.path.exists('case.json') else {}).get('road_band_fixed'): kB[:] = False; kG[:] = False; kE[:] = False   # ca 04: không có dải bê tông giữa và mép cỏ; chỉ bỏ splat sát mặt đường trong dải đã trải ảnh ghép
 print('dải phân cách', int(kB.sum()), '| sát mặt nhựa', int(kR.sum()), '| cỏ chồm lên nhựa', int(kG.sum()), '| vệt lớn mép đường', int(kE.sum()))
 kill = k1 | k2 | k3 | k4 | k9 | kB | kR | kG | kE
 # (10) splat lơ lửng cô lập: trong bán kính r (nới theo khoảng cách tới tuyến, vì splat xa thưa hơn) có ít hơn FLOAT_N splat còn giữ khác, và nằm trên mặt đất.

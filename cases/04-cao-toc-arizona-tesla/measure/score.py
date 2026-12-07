@@ -15,7 +15,7 @@ def edges(x): g = cv2.GaussianBlur(x, (0, 0), 1.2); return np.hypot(cv2.Sobel(g,
 def classes(i, gt):
     f = F[i]; P = np.array(f['p']); fw = np.array(f['fwd']); up = np.array(f['up']); rt = np.cross(fw, up); sx, sy = C['w'] / W, C['h'] / H; u, v = np.meshgrid((np.arange(W) + 0.5) * sx, (np.arange(H) + 0.5) * sy)
     d = fw[None, None] + rt[None, None] * ((u - C['cx']) / C['fx'])[..., None] - up[None, None] * ((v - C['cy']) / C['fy'])[..., None]; road = np.zeros((H, W), bool); dn = d[..., 1] < -0.02
-    t = np.where(dn, -1.45 / np.minimum(d[..., 1], -1e-3), 0); G = P[None, None] + t[..., None] * d; dist, k = tr.query(G[..., [0, 2]].reshape(-1, 2)); k = k.reshape(H, W); lat = (G[..., 0] - np.array(RJ['x'])[k]) * NX[k] + (G[..., 2] - np.array(RJ['z'])[k]) * NZ[k]
+    t = np.where(dn, -A.get('cam_h', 1.45) / np.minimum(d[..., 1], -1e-3), 0); G = P[None, None] + t[..., None] * d; dist, k = tr.query(G[..., [0, 2]].reshape(-1, 2)); k = k.reshape(H, W); lat = (G[..., 0] - np.array(RJ['x'])[k]) * NX[k] + (G[..., 2] - np.array(RJ['z'])[k]) * NZ[k]
     road = dn & (t < 45) & (lat > LO[k]) & (lat < HI[k]); hsv = cv2.cvtColor(gt, cv2.COLOR_BGR2HSV); veg = (hsv[..., 0] > 24) & (hsv[..., 0] < 96) & (hsv[..., 1] > 45) & ~road
     sky = (((hsv[..., 2] > 200) & (hsv[..., 1] < 45)) | ((hsv[..., 0] > 92) & (hsv[..., 0] < 128) & (hsv[..., 2] > 170))) & (v < C['h'] * 0.5) & ~road & ~veg
     return dict(duong=road, cay=veg, troi=sky, nha=~(road | veg | sky))

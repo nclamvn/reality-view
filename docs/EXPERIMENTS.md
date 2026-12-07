@@ -199,6 +199,8 @@ Theo vùng (v5): trời 29,1 dB, mặt đường 22,7 dB, công trình 20,1 dB, 
 
 Độ liền mạch chế độ Tự lái (`make smooth`, bước 1/8 s, giây 3–25,8): điểm giật trung bình 50,2 → 21,1, bước nặng nhất 2081 → 207. Chỗ nặng nhất của v3 là vạch màu lam xám chắn ngang mặt đường ở mét 390–407 (khung nguồn lệch cân trắng); các chỗ khác là xe bật tắt tức thì và mẫu xe nạp trễ.
 
+Bản 1.3 (trọn 0 → 29,8 s, `make smooth`, 12 bước/giây): bản 1.2 điểm giật trung bình 32,6, giây đầu 250, bước nặng nhất 2006; bản 1.3 26,0, giây đầu 13, bước nặng nhất 417. Phim dựng (`make film`, 30 khung/giây, 4 khung con màn trập 180°) 9,2, p95 38,8, nặng nhất 223, thấp hơn sàn đo trên chính video gốc ở 30 khung/giây (10,0, p95 58,4). Thử trước khi chọn: cùng đoạn, K = 1 → K = 4 hạ điểm 11,0 → 4,7. Phần lớn "giật" còn lại của trang xem là vạch đứt lướt qua giữa hai bước lấy mẫu, không phải splat.
+
 | Phép thử | Kết quả |
 |---|---|
 | SfM thường, tiêu cự đúng (1900 px), khung 1–61 | khớp 2/61 khung |

@@ -15,7 +15,7 @@
 | Xe thật phát lại | 12 | 21 | 32 (36 vết, bốn cặp gộp; một xe đầu kéo đặt theo số đo tay) |
 | Vật dựng lại | | | 5 tấm biển nướng từ video, 8 cột đèn, 15 cột điện, hộ lan, chiều ngược lại, cây bụi, dải chân trời |
 
-## Kết quả (bản 1, 1.1, 1.2)
+## Kết quả (bản 1, 1.1, 1.2, 1.3)
 
 Đo trên 6 khung **không có trong dữ liệu học** (khung 30, 90, …, 330), ở đúng tư thế camera thật, bỏ vùng có xe và lớp phủ màn hình.
 
@@ -103,6 +103,32 @@ Lọc bóng ma làm trời sạch hơn (30,1 → 31,3 dB) nhưng mất cả vậ
 
 Chưa làm: cột điện ở xa chỉ có những cột SfM bắt được (video thấy nhiều hơn); cây bụi đặt ngẫu nhiên chứ không theo vị trí thật; xe chiều ngược lại chưa phát lại.
 
+## Bản 1.3: trọn độ dài video, phim dựng không giật
+
+Yêu cầu của vòng này: video dựng dài bằng video gốc (29,8 s, dưới 60 s), chân thực, không giật, không mất khung. Bốn hướng được đề xuất và phản biện trước khi làm, xem [docs/ca04_ban_luan](../../docs/ca04_ban_luan/). Hướng chọn là làm cả hai: trang xem phủ trọn 0 → 29,8 s, và thêm một phim dựng từng khung để không phụ thuộc tốc độ máy người xem.
+
+![Phim dựng ở giây 0, 14,9 và 29,8](../../docs/img/arizona_phim.jpg)
+
+**Phủ trọn hai đầu.** Bản 1.2 chỉ chiếu giây 1,6 → 28,4 (Trình diễn) và 3 → 25,8 (Tự lái), vì camera bám đuôi lùi sau xe và nhìn xa về trước, ra khỏi phần mặt đường đã ghép. Đã sửa:
+- đường tâm tuyến và đường đi camera kéo dài thêm 80 m trước mét 0 (thẳng theo hướng đầu tuyến) và 320 m sau mét 615 (theo cung có độ cong đo ở cuối tuyến, khoảng 0,045° mỗi mét), thêm 4 s mỗi đầu theo tốc độ đo;
+- mặt đường ngoài phần ghép là phần dựng bù: màu theo trung vị từng hàng ngang của 55 m mặt đường thật sát biên, vạch sơn theo đúng làn, chu kỳ và pha đo ở đó (`07_road_paint.py`, `road_ext.json`), nhạt dần vào sương ở xa;
+- phanh, nghiêng, lắc và bánh xe của xe mình tính thẳng từ thời gian, không cộng dồn theo khung, nên mọi lần dựng cùng một thời điểm ra cùng một ảnh;
+- xe chạm biên thời gian được ngoại suy thêm 3 s, dừng sớm nếu sắp đè xe khác; vết bị đổi mã gối nhau được nối có trộn; hai xe chồng nhau thì xe sau mờ đi (31 xe);
+- Trình diễn chiếu t = 0 → 29,8 cộng 2 s mở và 4,6 s kết; Tự lái lặp −0,9 → 30,7 s, phủ sương ngoài khoảng có số đo.
+
+**Phim dựng** (`tools/render.js`, `make film`). Chromium không màn hình dựng từng khung ở thời điểm cố định, đồng hồ của trang là đồng hồ ảo, nên không có khung nào bị rơi hay trễ dù máy dựng chậm (khoảng 9 s mỗi khung trên máy không GPU). 30 khung/giây, 1280×720, mỗi khung trung bình 4 khung con trải trong nửa chu kỳ khung (màn trập 180°), nên vạch đứt lướt qua có nhoè như máy quay thật. Trang có nút **Phim** mở lớp phủ phát phim, cảnh 3D tạm dừng trong lúc đó.
+
+| Độ liền mạch, 0 → 29,8 s | Bước | Điểm giật trung bình | p95 | Bước nặng nhất |
+|---|---|---|---|---|
+| Bản 1.2, trang xem, 12 bước/giây | 357 | 32,6 | 85,7 | 2006 |
+| Bản 1.3, trang xem, 12 bước/giây | 357 | 26,0 | 85,0 | 417 |
+| Video gốc, 30 khung/giây (sàn tham chiếu) | 893 | 10,0 | 58,4 | 615 |
+| **Phim dựng, 30 khung/giây** | **893** | **9,2** | **38,8** | **223** |
+
+Giây đầu tiên của bản 1.2 có điểm 250 (đất trống dưới gầm xe, xe bán tải đỏ bật ra), bản 1.3 còn 13. Phim dựng giật ít hơn chính video gốc vì video gốc là bản ghi màn hình nén, có khung lặp và khung nhảy. Phim đủ 894 khung, 29,80 s, không khung nào trùng nhau (kiểm bằng framemd5), 6,9 MB.
+
+Bước nặng nhất còn lại của phim (giây 26,1) là bóng xe đầu kéo trên mặt đường tắt khi xe ra khỏi vùng bóng đổ; các bước trên 50 khác là xe vượt sát từ mép khung. Độ giống ở khung giữ lại không đổi so với bản 1.2 vì chế độ đo dùng tư thế gốc.
+
 ## Những gì video này buộc phải làm khác
 
 **Thước đo lấy từ chính màn hình**
@@ -144,6 +170,8 @@ make sfm exposure align road init sky    # tư thế, phơi sáng, neo mét, m�
 make train                               # Brush, 24000 bước, bốn lượt (A, B, mỗi loại một bản đủ khung và một bản giữ khung); M1 Max: khoảng 30 phút mỗi lượt
 make splat vehicles tiles gates
 make holdout && make measure-ho V=v1     # điểm khách quan
+make smooth V=a1                         # độ liền mạch trang xem, 0 → 29,8 s
+make film                                # phim dựng 30 khung/giây (khoảng 2 giờ trên máy không GPU)
 ```
 
 Lượt A của bản đăng được huấn luyện với ảnh ghép mặt đường của một bước trung gian (144 nghìn điểm mặt đường); chạy lại `make init` hôm nay ra 136 nghìn điểm.

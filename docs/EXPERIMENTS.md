@@ -181,7 +181,15 @@ Lỗi tìm ra nhờ ca này, đều đã sửa trong mã chung:
 
 ## Ca 04 · Loop 202, Arizona: video màn hình Tesla FSD, ống hẹp (12/2026)
 
-Khung giữ lại 30, 90, …, 330. Bản 1 (lượt huấn luyện đầu, chưa có vòm xa): PSNR 22,20 · SSIM 0,861 · khớp cạnh 0,437 · LPIPS 0,480; trời 32,1 dB, mặt đường 22,6 dB, công trình 19,6 dB.
+Khung giữ lại 30, 90, …, 330.
+
+| Biến thể | PSNR | SSIM | Khớp cạnh | LPIPS | Ghi chú |
+|---|---|---|---|---|---|
+| v1 | 22,20 | 0,861 | 0,437 | 0,480 | lượt A một mình (SfM + điểm mặt đường); cảnh hai bên mất ở nửa sau tuyến |
+| v2 | 23,45 | 0,875 | 0,649 | 0,452 | ghép lượt A (trước mét 270) và lượt B (vòm xa); nền xa lọc theo độ đục, màu, cỡ, độ cao |
+| **v3** | **23,37** | **0,873** | **0,627** | **0,455** | thêm luật bỏ splat nền xa nằm trong vùng bị che ở ≥ 88 % số khung: mất 0,08 dB trên khung giữ lại nhưng hết vệt tối lơ lửng ở chân trời khi nhìn từ camera ảo. Bản đăng |
+
+Theo vùng (v3): trời 30,1 dB, mặt đường 22,6 dB, công trình 21,2 dB, cây bụi 23,1 dB. Trời giảm 2 dB so với v1 vì splat nền xa che một phần trời vẽ.
 
 | Phép thử | Kết quả |
 |---|---|
@@ -195,6 +203,6 @@ Khung giữ lại 30, 90, …, 330. Bản 1 (lượt huấn luyện đầu, chư
 | Ảnh ghép: trộn mềm cửa sổ Hann 12 m | hết răng cưa, vạch đứt vẫn rõ: dùng |
 | Brush, điểm khởi tạo = SfM + điểm mặt đường | splat chỉ còn trong mét 32–488 của 615; khung giữ lại 330 là ảnh đen |
 | Brush, dữ liệu thu nhỏ 20 lần, 3000 bước | vẫn cắt (mét 69–474): giới hạn theo phân bố điểm, không theo đơn vị |
-| Brush, thêm vòm xa 200 nghìn điểm bán kính 1 km | chưa chạy (máy Mac khoá màn hình) |
+| Brush, thêm vòm xa 200 nghìn điểm bán kính 1 km (lượt B) | 3000 bước: giữ mét 220–840; 24000 bước: giữ từ mét 200 tới sau cuối tuyến, nền xa tới 1,2 km. Khung giữ lại 330 có đủ giá biển báo, hộ lan, biển quảng cáo |
 
 Số đo trục xe đầu kéo để đặt quỹ đạo tay: xem `pipeline/vehicles_review.json`.

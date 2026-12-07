@@ -22,16 +22,17 @@
 |---|---|---|---|---|
 | Ca 02 (tham chiếu) | 22,11 | 0,798 | | 0,375 |
 | Ca 03 | 20,63 | 0,727 | 0,691 | 0,382 |
-| **Ca 04 bản 1** | **22,20** | **0,861** | **0,437** | **0,480** |
+| Ca 04, lượt huấn luyện A một mình | 22,20 | 0,861 | 0,437 | 0,480 |
+| **Ca 04 bản 1** (ghép lượt A và lượt B) | **23,37** | **0,873** | **0,627** | **0,455** |
 
-Theo vùng: trời 32,1 dB, mặt đường 22,6 dB, công trình hai bên 19,6 dB.
+Theo vùng (bản 1): trời 30,1 dB, mặt đường 22,6 dB, công trình hai bên 21,2 dB, cây bụi 23,1 dB.
 
 ![Khung giữ lại: video gốc bên trái, cảnh dựng bên phải](../../docs/img/arizona_giu_lai.jpg)
 
-Con số chung cao vì trời quang và mặt đường chiếm phần lớn khung hình. Phần yếu là cảnh vật hai bên (LPIPS và khớp cạnh kém hai ca trước), và có hai nguyên nhân đã xác định:
+Con số chung cao một phần vì trời quang và mặt đường chiếm phần lớn khung hình; LPIPS vẫn kém hai ca trước, tức là ảnh còn mờ hơn video. Hai giới hạn chính:
 
-1. **Bộ huấn luyện splat cắt mất hai đầu tuyến.** Bản Brush đang dùng giữ mọi splat trong một khối hộp suy từ phân bố điểm khởi tạo. Điểm của ca này dồn dọc tuyến, nên hộp chỉ phủ mét 32 tới 488 của 615 mét: sau mét 488 không còn splat nào, khung giữ lại 330 do chính Brush dựng ra là ảnh đen, nền xa (núi, cột điện, biển quảng cáo) bị ép vào mặt hộp thành vệt nhoè. Cách chữa đã viết xong (`init_dome` trong `03d_init_points.py`: rải thêm điểm trên mặt cầu bán kính 1 km để hộp phủ cả tuyến, đồng thời cho trời và nền xa một chỗ đứng ở xa) nhưng **chưa huấn luyện lại**: lúc chạy thử thì máy Mac đã khoá màn hình.
-2. **Ống kính hẹp.** Camera chỉ nhìn ±22° quanh hướng đi, nên thứ nằm hai bên chỉ được thấy từ rất xa. Camera ảo lùi sau và cao hơn nhìn rộng hơn camera thật; phần ngoài đó không có dữ liệu. Bản 1 chọn bỏ splat ở xa tuyến hơn 28 m và cao hơn 14 m (vệt nhoè) và vẽ nền đất, trời theo số đo.
+1. **Bộ huấn luyện splat xén cảnh theo một khối hộp tự co.** Brush 0.3 huấn luyện kiểu MCMC: splat có độ đục thấp bị dời tới chỗ đang cần, và cảnh bị xén theo một hộp tính lại từ chính phân bố splat. Với tuyến dài và thẳng, hộp co về nơi nhiều splat. Lượt A (điểm khởi tạo là điểm SfM và điểm mặt đường) chỉ giữ mét 32 tới 488 của 615 mét: sau mét 488 không còn splat nào, khung giữ lại 330 do chính Brush dựng ra là ảnh đen, nền xa bị kéo về gần thành vệt nhoè. Thu nhỏ toạ độ 20 lần không đổi gì (giới hạn theo phân bố, không theo đơn vị). Lượt B thêm 200 nghìn điểm trên mặt cầu bán kính 1 km (`init_dome`): nền xa (cột điện, biển quảng cáo, giá biển báo cuối tuyến) về đúng chỗ, nhưng hộp trượt về phía trước và mất 200 mét đầu. Bản 1 **ghép hai lượt theo quãng đường** (`12a_merge_runs.py`): gần tuyến lấy A trước mét 270 và B sau đó, nền xa lấy B. Cách này chữa được triệu chứng; nguyên nhân nằm trong bộ huấn luyện.
+2. **Ống kính hẹp.** Camera chỉ nhìn ±22° quanh hướng đi, nên thứ nằm hai bên chỉ được thấy từ rất xa. Camera ảo lùi sau và cao hơn nhìn rộng hơn camera thật; phần ngoài đó không có dữ liệu, trang xem vẽ nền đất và trời theo số đo.
 
 Bản 2 dự kiến (sửa ảnh góc mới bằng mô hình khuếch tán Difix3D+ rồi huấn luyện lại) **chưa chạy**, xem cuối trang.
 
@@ -62,7 +63,7 @@ Bản 2 dự kiến (sửa ảnh góc mới bằng mô hình khuếch tán Difix
 
 **Trời và splat**
 - Trời quang: vẽ theo màu đo ở 5 độ cao (`sky_grad`), không dùng toàn cảnh trời ghép (ống hẹp chỉ phủ một ô nhỏ, lộ mép).
-- Lọc splat thêm cho camera ảo: mảnh trời lơ lửng (`splat_sky`), đốm lớn và gai (`splat_big`, `splat_needle`), quá cao, quá xa tuyến. Từ 188 nghìn splat còn 17 nghìn (0,4 MB); mặt đường do lưới ảnh ghép đảm nhiệm.
+- Lọc splat thêm cho camera ảo. Gần tuyến (trong 28 m): bỏ mảnh trời lơ lửng (`splat_sky`), đốm lớn và gai (`splat_big`, `splat_needle`), thứ cao quá 14 m. Nền xa (lượt B): chỉ giữ splat đủ đặc, không sáng như trời, không quá to, không cao bất thường so với khoảng cách, và không nằm trong vùng bị che ở hầu hết các khung; bỏ phần màu đổi theo hướng nhìn. Còn 37 nghìn splat (0,8 MB); mặt đường do lưới ảnh ghép đảm nhiệm.
 
 ## Bản 2: chưa chạy, cần quyết định của chủ dự án
 
@@ -73,12 +74,12 @@ Kế hoạch là quy trình Difix3D+ (NVIDIA, CVPR 2025): dựng ảnh ở các 
 ```bash
 make frames masks speed                  # khung 12/giây, mặt nạ, tốc độ → quãng đường
 make sfm exposure align road init sky    # tư thế, phơi sáng, neo mét, mặt đường, điểm khởi tạo
-make train                               # Brush, 24000 bước, máy có GPU (M1 Max: khoảng 30 phút mỗi lượt)
+make train                               # Brush, 24000 bước, bốn lượt (A, B, mỗi loại một bản đủ khung và một bản giữ khung); M1 Max: khoảng 30 phút mỗi lượt
 make splat vehicles tiles gates
 make holdout && make measure-ho V=v1     # điểm khách quan
 ```
 
-Bản đăng dùng lượt huấn luyện đầu (điểm mặt đường lưới 0,3 m, chưa có vòm xa). `case.json` hiện đã bật `init_dome` cho lượt kế tiếp.
+Lượt A của bản đăng được huấn luyện với ảnh ghép mặt đường của một bước trung gian (144 nghìn điểm mặt đường); chạy lại `make init` hôm nay ra 136 nghìn điểm.
 
 ## Nguồn
 

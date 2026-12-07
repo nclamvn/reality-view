@@ -185,5 +185,17 @@
  "rebuild_caption": "Xa lộ được dựng lại thành không gian 3D",
  "splat_max_h": 14,
  "barrier": false,
- "splat_max_d": 28
+ "splat_max_d": 28,
+ "splat_merge": {
+  "s_split": 270.0,
+  "near_m": 28,
+  "far_min_op": 0.1,
+  "far_big": [
+   2.5,
+   0.04
+  ],
+  "far_sky_sat": 0.4,
+  "far_unsup": 0.88
+ },
+ "br": 1300
 }

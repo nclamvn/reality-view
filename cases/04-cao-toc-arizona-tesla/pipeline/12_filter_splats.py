@@ -8,8 +8,8 @@ src, dst = sys.argv[1:3]; A = json.load(open('viewer/align.json')); M = np.array
 raw = open(src, 'rb').read(); he = raw.index(b'end_header\n') + 11; head = raw[:he].decode()
 props = [l.split()[2] for l in head.splitlines() if l.startswith('property')]; n = int([l for l in head.splitlines() if l.startswith('element vertex')][0].split()[2])
 D = np.frombuffer(raw, np.float32, n * len(props), he).reshape(n, len(props)); ix = {p: i for i, p in enumerate(props)}
-P = D[:, [ix['x'], ix['y'], ix['z']]] @ M[:3, :3].T + M[:3, 3]
-sc = np.exp(D[:, [ix['scale_0'], ix['scale_1'], ix['scale_2']]]) * S; op = 1 / (1 + np.exp(-D[:, ix['opacity']])); smax = sc.max(1); smid = np.median(sc, 1)
+TS = A.get('train_scale', 1); P = D[:, [ix['x'], ix['y'], ix['z']]] * TS @ M[:3, :3].T + M[:3, 3]
+sc = np.exp(D[:, [ix['scale_0'], ix['scale_1'], ix['scale_2']]]) * S * TS; op = 1 / (1 + np.exp(-D[:, ix['opacity']])); smax = sc.max(1); smid = np.median(sc, 1)
 T = np.array([f['p'] for f in A['frames']]); cum = np.r_[0, np.cumsum(np.linalg.norm(np.diff(T, axis=0), axis=1))]; u = np.arange(0, cum[-1], 0.25)
 Tp = np.stack([np.interp(u, cum, T[:, k]) for k in range(3)], 1); d, ii = cKDTree(Tp[:, [0, 2]]).query(P[:, [0, 2]]); y = P[:, 1] - (Tp[ii, 1] - CAMH)
 k1 = op < 0.03
@@ -45,7 +45,11 @@ BG = CFG.get('splat_big')   # (9c) đốm lớn: cỡ lớn nhất vượt BG[0]
 kBig = (smax > BG[0] + BG[1] * d) if BG else np.zeros(n, bool)
 ND = CFG.get('splat_needle')   # (9d) gai: dài gấp ND[0] lần cỡ giữa và dài hơn ND[1] m, ở mọi khoảng cách (luật gai cũ chỉ xét trong 30 m)
 if ND: kBig |= (smax / np.maximum(smid, 1e-4) > ND[0]) & (smax > ND[1])
-if BG: print('đốm lớn và gai', int(kBig.sum()))
+MH = CFG.get('splat_max_h')   # (9e) cao hơn MH mét so với mặt đường: camera ống hẹp không bao giờ nhìn cao tới đó ở gần, thứ nằm trên đó là nền xa đặt sai chỗ
+if MH: kBig |= y > MH
+MD_ = CFG.get('splat_max_d')   # (9f) xa tuyến hơn MD_ mét: ống hẹp chỉ thấy vùng đó từ rất xa, splat ở đó là vệt nhoè. Bỏ, để nền đất và trời vẽ thay
+if MD_: kBig |= d > MD_
+if BG: print('đốm lớn, gai, quá cao, quá xa tuyến', int(kBig.sum()))
 kill = k1 | k2 | k3 | k4 | k9 | kB | kR | kG | kE | kS | kBig
 # (10) splat lơ lửng cô lập: trong bán kính r (nới theo khoảng cách tới tuyến, vì splat xa thưa hơn) có ít hơn FLOAT_N splat còn giữ khác, và nằm trên mặt đất.
 # Bề mặt thật (tán cây, mặt đường, vách) luôn dày đặc; một splat đứng một mình giữa không trung là bóng ma do sai khớp hoặc vật chuyển động.

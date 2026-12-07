@@ -176,5 +176,14 @@
  ],
  "mosaic_feather": [
   12.0
- ]
+ ],
+ "init_dome": [
+  1000,
+  200000
+ ],
+ "side_caption": "Hai bên đường: cột đèn, giá biển báo, hộ lan dựng lại từ chính video",
+ "rebuild_caption": "Xa lộ được dựng lại thành không gian 3D",
+ "splat_max_h": 14,
+ "barrier": false,
+ "splat_max_d": 28
 }

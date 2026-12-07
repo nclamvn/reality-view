@@ -2,7 +2,7 @@
 
 Vì sao SfM thường hỏng ở video này: ống kính hẹp (~45°), xe chạy thẳng, mặt đường nhẵn nên đặc trưng dồn vào dải chân trời ở xa.
 Khi đó góc quay ngang (yaw) và trượt ngang gần như không phân biệt được, SfM tự do cho tỉ lệ trôi 0,55 → 1,22 và hướng lệch 29° trong 5 giây
-(đo độc lập bằng một ngọn núi ở rất xa: thật ra chỉ khoảng 5°).
+(đo độc lập bằng độ dịch của các vật rất xa giữa khung 1 và 61: dưới 0,5°).
 Cái đã biết chắc:
   • camera gắn cứng trên xe và xe đi theo hướng mũi xe → trong hệ camera, hướng tịnh tiến luôn là tâm giãn nở (FOE) = điểm tụ của vạch làn (tools/lane_calib.py: đúng tâm ảnh);
   • độ dài tịnh tiến giữa hai khung = quãng đường từ tốc độ in trên màn hình (work/speed.json).

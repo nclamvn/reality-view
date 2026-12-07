@@ -178,3 +178,23 @@ Lỗi tìm ra nhờ ca này, đều đã sửa trong mã chung:
 - Quỹ đạo nhảy 4,4 m mà SfM vẫn báo đủ khung: thêm cổng liền mạch (lệch khỏi trung vị trượt 11 khung ≤ 1 m; ca 02: 0,06 m).
 - RT-DETR nhận taplo của chính xe quay là xe con, hộp cao tới nửa khung.
 - Tiêu cự trôi tự do khi xe chỉ chạy thẳng: dò bằng `tools/focal_sweep.py` (sai số chiếu lại: 450 px 0,721, 550 px 0,712, 650 px 0,741, 800 px 0,750, 1000 px 0,772, 1300 px 0,782; mọi giá trị đều khớp đủ 61/61 khung, cực tiểu nông).
+
+## Ca 04 · Loop 202, Arizona: video màn hình Tesla FSD, ống hẹp (12/2026)
+
+Khung giữ lại 30, 90, …, 330. Bản 1 (lượt huấn luyện đầu, chưa có vòm xa): PSNR 22,20 · SSIM 0,861 · khớp cạnh 0,437 · LPIPS 0,480; trời 32,1 dB, mặt đường 22,6 dB, công trình 19,6 dB.
+
+| Phép thử | Kết quả |
+|---|---|
+| SfM thường, tiêu cự đúng (1900 px), khung 1–61 | khớp 2/61 khung |
+| SfM nới ngưỡng góc tam giác | 61/61 khung nhưng tỉ lệ trôi 0,55 → 1,22, hướng lệch 29° (thật: dưới 0,5°) |
+| Tiên nghiệm vị trí trong SfM tăng dần của COLMAP | bước căn theo tiên nghiệm thất bại (vị trí gần thẳng hàng), tiên nghiệm không được dùng |
+| Đo đường + cực tuyến + chỉnh bó có tiên nghiệm (`03o`) | 359/359 khung, 0,67 px, tỉ lệ dọc tuyến 0,992–1,006 |
+| Hiệu chuẩn từ vạch làn (`tools/lane_calib.py`), ba đoạn | cao 1,32 / 1,30 / 1,40 m; f 1954 / 2026 / 1782 px theo quãng đường, 1959 / 1959 / 1828 px theo vạch đứt |
+| Ảnh ghép mặt đường: trung vị 5 mẫu gần | răng cưa ở mọi chỗ có bóng xe đang chạy |
+| Ảnh ghép: che thêm hộp bóng cạnh mỗi xe | hỏng: xe đầu kéo che gần hết, ảnh ghép thành vệt |
+| Ảnh ghép: trộn mềm cửa sổ Hann 12 m | hết răng cưa, vạch đứt vẫn rõ: dùng |
+| Brush, điểm khởi tạo = SfM + điểm mặt đường | splat chỉ còn trong mét 32–488 của 615; khung giữ lại 330 là ảnh đen |
+| Brush, dữ liệu thu nhỏ 20 lần, 3000 bước | vẫn cắt (mét 69–474): giới hạn theo phân bố điểm, không theo đơn vị |
+| Brush, thêm vòm xa 200 nghìn điểm bán kính 1 km | chưa chạy (máy Mac khoá màn hình) |
+
+Số đo trục xe đầu kéo để đặt quỹ đạo tay: xem `pipeline/vehicles_review.json`.

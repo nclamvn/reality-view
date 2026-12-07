@@ -55,3 +55,11 @@ Kho này chưa có tệp LICENSE cho mã của chính dự án. Chủ dự án c
 ## Dữ liệu đầu vào
 
 Video ca 02 là bản ghi màn hình một video YouTube của người khác, chỉ dùng cho nghiên cứu nội bộ. Video không có trong kho (`.gitignore` chặn `viewer/real.mp4` và `input/`). Các tờ khung hình thu nhỏ `viewer/src_*.jpg` có trong kho để so sánh; nếu công bố rộng, cần xin phép người quay hoặc thay bằng video tự quay.
+
+## Ca 04
+
+| Thành phần | Nguồn | Giấy phép | Ghi chú |
+|---|---|---|---|
+| Video đầu vào | @flightmediic trên X, bản ghi màn hình Tesla FSD v14.3 Lite | của người đăng | chỉ dùng nghiên cứu, không có trong kho |
+| Tesseract OCR | tesseract-ocr | Apache-2.0 | đọc chữ số tốc độ (`04s_speed_ocr.py`) |
+| Difix3D+ (`nvidia/difix`) | NVIDIA | NVIDIA License, chỉ nghiên cứu phi thương mại | dự kiến cho bản 2; đã tải trọng số, chưa chạy; không đưa mã hay trọng số vào kho |

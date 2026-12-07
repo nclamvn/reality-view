@@ -15,6 +15,21 @@ arc = jj * RES; lat = L0 + ii * RES; X = np.interp(arc, u, Tp[:, 0]) + np.interp
 W = np.c_[X, Y, Z, np.ones(len(X))] @ Mi.T; col = img[ii, jj][:, ::-1]
 rec = pycolmap.Reconstruction('work/dataset/sparse'); n0 = rec.num_points3D()
 for p, cl in zip(W[:, :3], col): rec.add_point3D(p, pycolmap.Track(), cl.astype(np.uint8))
+# Vòm xa: Brush (bản đang dùng) giữ mọi splat trong một khối hộp suy từ phân bố điểm khởi tạo. Điểm của ca này dồn dọc tuyến nên hộp chỉ dài ~75 % tuyến:
+# hai đầu tuyến và toàn bộ nền xa bị ép vào mặt hộp, khung cuối dựng ra ảnh đen (đo: không còn splat nào sau mét 488 của 615). Rải thêm điểm trên một mặt cầu
+# bán kính DOME[0] quanh giữa tuyến (màu trời theo độ cao, dưới chân trời màu đất), nhiều hơn hẳn số điểm gần, để hộp phủ cả tuyến; đồng thời cho trời và nền xa một chỗ đứng ở xa thay vì lơ lửng trên đường.
+DOME = CFG.get('init_dome')
+if DOME:
+    R, ND = DOME; mid = T[len(T) // 2]; ctr = np.array([mid[0], np.interp(c[-1] / 2, u, gy), mid[1]]); rng = np.random.default_rng(0); el = np.arcsin(rng.uniform(np.sin(np.radians(-15)), np.sin(np.radians(70)), ND)); az = rng.uniform(0, 2 * np.pi, ND)
+    Dm = ctr + R * np.c_[np.cos(el) * np.sin(az), np.sin(el), -np.cos(el) * np.cos(az)]; SG = np.array(CFG.get('sky_grad', [[0, .7, .72, .72], [45, .4, .52, .7]])); eld = np.degrees(el)
+    colD = np.stack([np.interp(eld, SG[:, 0], SG[:, k]) for k in (1, 2, 3)], 1) * 255; colD[eld < 0] = np.array(CFG.get('ground_rgb', [0.5, 0.5, 0.5])) * 255
+    for p, cl in zip((np.c_[Dm, np.ones(ND)] @ Mi.T)[:, :3], colD): rec.add_point3D(p, pycolmap.Track(), cl.astype(np.uint8))
+    far = [pid for pid, p in rec.points3D.items() if p.track.length() > 0 and np.linalg.norm((M @ np.r_[p.xyz, 1])[:3] - ctr) > R]   # điểm SfM xa hơn vòm: kéo về mặt vòm theo tia từ tâm
+    for pid in far: q = (M @ np.r_[rec.points3D[pid].xyz, 1])[:3]; q = ctr + (q - ctr) * R / np.linalg.norm(q - ctr); rec.points3D[pid].xyz = (Mi @ np.r_[q, 1])[:3]
+    print(f'vòm xa: {ND} điểm bán kính {R} m, kéo {len(far)} điểm SfM xa về mặt vòm')
+TS = float(CFG.get('train_scale', 1))   # thu nhỏ toạ độ trước khi huấn luyện (xem README: Brush cắt splat ngoài một khối quanh tâm cảnh); trang xem và bước 12 nhân lại theo align.json train_scale
+if TS != 1: rec.transform(pycolmap.Sim3d(1 / TS, pycolmap.Rotation3d(), np.zeros(3)))
+A['train_scale'] = TS; json.dump(A, open('viewer/align.json', 'w'))
 if os.path.islink('work/dataset_eq/sparse'): os.unlink('work/dataset_eq/sparse')
-shutil.rmtree('work/dataset_eq/sparse', ignore_errors=True); os.makedirs('work/dataset_eq/sparse/0'); rec.write('work/dataset_eq/sparse/0')
-print(f'{n0} điểm SfM + {len(W)} điểm mặt đường (lưới {STEP} m) → work/dataset_eq/sparse/0')
+shutil.rmtree('work/dataset_eq/sparse', ignore_errors=True); os.makedirs('work/dataset_eq/sparse'); rec.write('work/dataset_eq/sparse')
+print(f'{n0} điểm SfM + {len(W)} điểm mặt đường (lưới {STEP} m) → work/dataset_eq/sparse')

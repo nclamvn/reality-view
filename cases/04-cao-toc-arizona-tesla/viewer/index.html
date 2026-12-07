@@ -1,5 +1,5 @@
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>Reality View Pháp Vân</title>
+<title>Reality View Loop 202</title>
 <link rel="artifact-thumbnail" href="thumb.jpg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
 <style>
@@ -124,6 +124,7 @@ import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, Sp
 const STG = [['bắt đầu', performance.now()]], stg = n => STG.push([n, performance.now()]); new MutationObserver(() => stg(document.getElementById('lt').textContent)).observe(document.getElementById('lt'), { childList: true, characterData: true, subtree: true });
 const CASE = Object.assign({ name: 'Cao tốc Phan Thiết – Dầu Giây', place: 'Xuân Quế, Đồng Nai', direction: 'Hướng Dầu Giây', forest: true }, await fetch('case.json').then(r => r.ok ? r.json() : {}).catch(() => ({})));   /* mô tả ca: tên tuyến, nơi, hướng đi, có rừng sinh bù hay không */
 for (const [id, v] of [['st', CASE.name], ['tp', CASE.name + ' · dựng lại từ một video'], ['place', CASE.place]]) { const e = document.getElementById(id); if (e) e.textContent = v; }
+if (CASE.ego === 'c') document.getElementById('cred').textContent = 'Xe mình: “Car Concept” · Eric Chadwick (Khronos glTF Sample Assets, CC BY 4.0) · Xe giao thông (CC BY 4.0, Sketchfab qua Objaverse): DanielZhabotinsky, razor24, Bandit.545, TSB3DMODELS, matisosanimation, own.guest · Xe đầu kéo: dựng bằng khối';
 const MPH = CASE.speed_unit === 'mph'; if (MPH) document.querySelector('#dash small').textContent = 'mph';   /* video Mỹ in tốc độ theo dặm/giờ: hiện cùng đơn vị để so với ô video gốc */
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id), HAZE = CASE.sky_grad ? new THREE.Color().setRGB(CASE.sky_grad[0][1], CASE.sky_grad[0][2], CASE.sky_grad[0][3], THREE.SRGBColorSpace) : new THREE.Color(0xcfdbe6),   /* sương xa lấy đúng màu chân trời đo được (ca 04), để mặt đất xa hoà vào trời không thành vệt sáng */ BR = +(Q.get('br') || 250);   /* bán kính đảo thực tại (m). v22 đo trên khung giữ lại, không rừng sinh bù: 74 m → 19,99 dB, 150 m → 20,81 dB, 250 m → 21,77 dB; 250 m có rừng sinh bù → 22,12 dB (EXPERIMENTS) */
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
@@ -164,7 +165,7 @@ const gnd = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.Shader
 // ── Cảnh dựng lại từ video (3D Gaussian Splatting). Tệp là .spz, mang đuôi .wasm vì máy chủ chỉ phục vụ một số loại tệp nhị phân ──
 stg('bắt đầu tải splat'); const splat = new SplatMesh({ fileBytes: new Uint8Array(await (await fetch(Q.get('ply') || 'scene.wasm')).arrayBuffer()), fileType: 'spz', ...(Q.get('enc') === '0' ? {} : { splatEncoding: { rgbMin: -0.25, rgbMax: 1.75 } }) });   /* màu splat của Brush vượt ngoài [0, 1] (17 % số splat sáng hơn 1): giữ dải rộng để vùng sáng không bị tối đi */ splat.matrixAutoUpdate = false;
 splat.opacity = +(Q.get('op') || 1.4);   /* hệ số hiệu chỉnh đo được: ảnh dựng trên trình duyệt tối hơn ảnh của bộ huấn luyện, bù 1,4 lần độ đục thì gần nhất */
- splat.matrix.set(...A.M.flat()); splat.matrixWorldNeedsUpdate = true; scene.add(splat); if (Q.get('nosplat') === '1') splat.visible = false; await splat.initialized; stg('splat sẵn sàng');
+ splat.matrix.set(...A.M.flat()); if (A.train_scale && A.train_scale !== 1) splat.matrix.multiply(new THREE.Matrix4().makeScale(A.train_scale, A.train_scale, A.train_scale));   /* cảnh huấn luyện ở toạ độ thu nhỏ (ca 04) */ splat.matrixWorldNeedsUpdate = true; scene.add(splat); if (Q.get('nosplat') === '1') splat.visible = false; await splat.initialized; stg('splat sẵn sàng');
 // "đảo thực tại": cảnh chỉ hiện trong một quả cầu quanh xe rồi tan dần vào sương. Vừa là phong cách, vừa giấu phần xa mà một video không đủ dữ liệu
 const edit = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY, softEdge: 26, sdfSmooth: 0, invert: true });
 const bubble = new SplatEditSdf({ type: SplatEditSdfType.SPHERE, radius: BR, color: new THREE.Color(1, 1, 1), opacity: 0 }); edit.addSdf(bubble); scene.add(edit);
@@ -244,10 +245,10 @@ function cloneCar(tpl, col) { const g = tpl.clone(true), sp = tpl.userData.spec,
   return { g, wheels: tpl.userData.wheels.map(n => g.getObjectByName(n)).filter(Boolean), tails, sigs, paint }; }
 const SPEC_F = { len: 4.53, wheels: [['wheel_fl', 1], ['wheel_fr', 1], ['wheel_rl', 0], ['wheel_rr', 0]], paint: o => o.name === 'body' || o.material.name === 'Body_Color', tail: /Taillight/i, sig: /Turn_Signal/i };
 const SPEC_C = { len: 4.5, squeezeTo: 2.0, wheels: [['WheelFrontL', 1], ['WheelFrontR', 1], ['WheelRearL', 0], ['WheelRearR', 0]], pivot: n => [n + 'Rim', n + 'BrakeDisc'], paint: o => /^Paint/.test(o.material.name), tail: /Brakelight|Taillight/i, sig: /Signallight/i, hide: /License|Axles/i };
-const aoTex = new THREE.TextureLoader().load('ferrari_ao.png');
+const aoTex = CASE.ego === 'c' ? null : new THREE.TextureLoader().load('ferrari_ao.png');
 const carsReady = Promise.all([
-  gl2.loadAsync('ferrari.wasm').then(g => { CAR_TPL.f = prepCar(g.scene, SPEC_F); const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.655 * 4 * 0.98, 1.3 * 4 * 0.98), new THREE.MeshBasicMaterial({ map: aoTex, blending: THREE.MultiplyBlending, toneMapped: false, transparent: true, premultipliedAlpha: true, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.01; sh.renderOrder = 4; CAR_TPL.f.add(sh); }),
-  CASE.veh === false || CASE.ego === 'c' ? gl2.loadAsync('car.wasm').then(g => { CAR_TPL.c = prepCar(g.scene, SPEC_C); }) : null]).catch(e => console.warn('không nạp được mẫu xe', e));
+  CASE.ego === 'c' ? null : gl2.loadAsync('ferrari.wasm').then(g => { CAR_TPL.f = prepCar(g.scene, SPEC_F); const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.655 * 4 * 0.98, 1.3 * 4 * 0.98), new THREE.MeshBasicMaterial({ map: aoTex, blending: THREE.MultiplyBlending, toneMapped: false, transparent: true, premultipliedAlpha: true, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.01; sh.renderOrder = 4; CAR_TPL.f.add(sh); }),
+  CASE.veh === false || CASE.ego === 'c' ? gl2.loadAsync('car.wasm').then(g => { CAR_TPL.c = prepCar(g.scene, SPEC_C); if (CASE.ego === 'c') CAR_TPL.f = CAR_TPL.c; }) : null]).catch(e => console.warn('không nạp được mẫu xe', e));
 carsReady.then(() => { if (Q.get('car') === '0' || !CAR_TPL.f) return; const P0 = { graphite: 0x3a3f46, white: 0xdfe2e6, red: 0x9e0f16, black: 0x101114, blue: 0x1d3c78, yellow: 0xd9a514 }[Q.get('paint') || CASE.ego_paint || 'graphite'] ?? 0x3a3f46;
   const EGO = CASE.ego === 'c' && CAR_TPL.c;   /* case.json ego='c': xe chính là mẫu sedan car.wasm thay cho mẫu thể thao (ca 04) */ const e = cloneCar(EGO ? CAR_TPL.c : CAR_TPL.f, P0); if (EGO) { const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 5.6), shM); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.renderOrder = 5; e.g.add(sh); } for (const w of e.wheels) wheels2.push(w); for (const t of e.tails) tailMats2.push(t);
   for (const o of [...car.children]) if (!(o.material && o.material.transparent && o.material.depthWrite === false)) o.visible = false;   // ẩn xe hình khối, giữ quầng đèn
@@ -333,7 +334,7 @@ try { if (CASE.forest === false) throw new Error('ca không có rừng sinh bù 
 // ── Mặt đường sắc nét: lưới three.js dán ảnh ghép nhìn từ trên xuống, làm từ chính video (road.py). Xe và người đi qua đã bị loại khỏi ảnh ghép ──
 $('lt').textContent = 'ĐANG TRẢI MẶT ĐƯỜNG'; let RJ = null, roadU = null; const roadAt = (a, key) => { const i = clamp(a, 0, RJ.st.length - 1.001), k = Math.floor(i), f = i - k; return mix(RJ[key][k], RJ[key][k + 1], f); };
 try { RJ = await fetch('road.json').then(r => r.json()); const TL = new THREE.TextureLoader(); roadU = { car: { value: new THREE.Vector3() }, R: { value: BR }, haze: { value: HAZE } };
-  const RTX = Array.from({ length: RJ.tiles }, (_, k) => TL.loadAsync(`road_${k}.jpg`)), BJP = fetch('barrier.json').then(r => r.json()), BTXP = BJP.then(B => Array.from({ length: B.tiles }, (_, k) => TL.loadAsync(`barrier_${k}.jpg`)));   /* tải song song mọi ô ảnh, không chờ lần lượt */
+  const RTX = Array.from({ length: RJ.tiles }, (_, k) => TL.loadAsync(`road_${k}.jpg`)), BJP = CASE.barrier === false ? Promise.reject(new Error('ca không có dải phân cách bê tông')) : fetch('barrier.json').then(r => r.json()), BTXP = BJP.then(B => Array.from({ length: B.tiles }, (_, k) => TL.loadAsync(`barrier_${k}.jpg`))); BJP.catch(() => {}); BTXP.catch(() => {});   /* tải song song mọi ô ảnh, không chờ lần lượt */
   for (let k = 0; k < RJ.tiles; k++) { const tx = await RTX[k]; tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = renderer.capabilities.getMaxAnisotropy(); tx.generateMipmaps = true;
     const a0 = k * RJ.tile_m, a1 = Math.min((k + 1) * RJ.tile_m, RJ.len), pos = [], uv = [], ix = [], ed = []; let n = 0;
     for (let a = a0; ; a = Math.min(a + 1, a1)) { const x = roadAt(a, 'x'), z = roadAt(a, 'z'), nx = roadAt(a, 'nx'), nz = roadAt(a, 'nz'), y = roadAt(a, 'y'), lo = roadAt(a, 'lo') + 0.1, hi = roadAt(a, 'hi') - 0.1, u = (a - a0) / RJ.tile_m;
@@ -461,8 +462,8 @@ if (CASE.forest === false) $('bw').hidden = true;   /* ca không có rừng sinh
 let wallsUser = Q.get('w') === '1' || (Q.get('w') !== '0' && CASE.forest !== false); walls.visible = wallsUser; $('bw').setAttribute('aria-pressed', String(wallsUser)); $('bw').onclick = () => { wallsUser = !wallsUser; walls.visible = wallsUser; $('bw').setAttribute('aria-pressed', String(wallsUser)); };
 
 // ── Ô so sánh: khung hình thật của video, chạy đồng bộ (5 tờ ảnh, mỗi tờ 8 × 7 khung) ──
-const sheets = [], pc = $('pc').getContext('2d'), hi = new Image(); hi.src = 'src_hi.jpg'; const HI0 = 8; for (let s = 0; s < Math.ceil(F.length / 56); s++) { const im = new Image(); im.src = `src_${s}.jpg`; sheets.push(im); }
-function drawPip(t, big) { const i = clamp(Math.round(t * FPS), 0, F.length - 1), j = Math.floor((i - HI0) / 2);
+const sheets = [], pc = $('pc').getContext('2d'), hi = new Image(); hi.src = 'src_hi.jpg'; const HS = Math.round(2 * FPS / 6), HI0 = 4 * HS;   /* tờ nét cao: 18 khung, 3 khung/giây, từ giây 1,33 (tools/src_sheets.py dùng cùng công thức) */ for (let s = 0; s < Math.ceil(F.length / 56); s++) { const im = new Image(); im.src = `src_${s}.jpg`; sheets.push(im); }
+function drawPip(t, big) { const i = clamp(Math.round(t * FPS), 0, F.length - 1), j = Math.floor((i - HI0) / HS);
   if (big && j >= 0 && j < 18 && hi.complete && hi.naturalWidth) { pc.drawImage(hi, (j % 6) * 960, Math.floor(j / 6) * 540, 960, 540, 0, 0, 960, 540); return; }
   const s = Math.floor(i / 56), k = i % 56, im = sheets[s]; if (im && im.complete && im.naturalWidth) pc.drawImage(im, (k % 8) * 320, Math.floor(k / 8) * 180, 320, 180, 0, 0, 960, 540); }
 
@@ -475,22 +476,23 @@ function drawMini(t, cp, hd) { const W = 312, k = 1.15; mc.setTransform(1, 0, 0,
   mc.setTransform(1, 0, 0, 1, 0, 0); mc.translate(W / 2, W * 0.62); mc.fillStyle = '#fff'; mc.beginPath(); mc.moveTo(0, -11); mc.lineTo(7.5, 8); mc.lineTo(0, 4); mc.lineTo(-7.5, 8); mc.closePath(); mc.fill(); }
 
 // ── Kịch bản trình diễn: các cảnh máy nối nhau, chỉ đi qua góc nhìn đã kiểm là sạch ──
-const RATE = 1.0, T0 = 1.6, SHOW_LEN = 48;
+const RATE = 1.0, T0 = 1.6, SHOW_LEN = Math.min(48, LEN - 1.4 - T0);   /* video ngắn (ca 04: 30 s): phần trình diễn co lại vừa độ dài video, các cảnh sau cảnh đầu co theo */
 const SHOTS = [ // [bắt đầu (giây), lùi, cao, lệch ngang, nhìn xa phía trước, góc mở, lời dẫn, tên chương, số liệu]
   [0.0, 0, 0, 0, 0, 0, `Một video hành trình. Một camera. ${Math.round(LEN)} giây.`, 'Đầu vào', null],
-  [4.6, 6.6, 2.3, 0.0, 9, 56, 'Cao tốc được dựng lại thành không gian 3D', 'Dựng lại', [[400, 'khung hình'], [0, 'nghìn điểm 3D'], [0, 'mét cao tốc']]],
+  [4.6, 6.6, 2.3, 0.0, 9, 56, CASE.rebuild_caption || 'Cao tốc được dựng lại thành không gian 3D', 'Dựng lại', [[400, 'khung hình'], [0, 'nghìn điểm 3D'], [0, 'mét cao tốc']]],
   [11.0, 6.4, 2.2, 1.1, 10, 56, 'Camera ảo bám đuôi: góc nhìn chưa từng được quay', 'Camera ảo', null],
   [19.0, 5.4, 1.1, -1.6, 12, 50, 'Hạ thấp, áp sát mặt đường dựng lại từ video', 'Áp sát', null],
   [27.0, 11, 4.6, 0.6, 14, 60, 'Sau: rừng cao su hai bên được trồng bù theo đúng bìa rừng đo được', 'Dựng bù', [[0, 'cây cao su'], [0, 'mét bìa rừng']]],
   [36.0, 6.6, 2.3, -0.5, 9, 56, 'Dữ liệu vào càng dồi dào, thực tại càng sắc nét', 'Tầm nhìn', [[1, 'camera hôm nay'], [8, 'camera trên xe Tesla']]],
   [SHOW_LEN, 6.2, 2.2, -0.5, 7, 56, '', '', null]];
-if (CASE.forest === false) SHOTS[4].splice(6, 3, 'Hai bên đường: nhà, cây, cột điện đều dựng lại từ chính video', 'Hai bên', null);   /* ca không có rừng sinh bù */
+if (SHOW_LEN < 48) for (const q of SHOTS.slice(2)) q[0] = 4.6 + (q[0] - 4.6) * (SHOW_LEN - 4.6) / 43.4;
+SHOTS[1][8][0][0] = F.length; if (CASE.forest === false) SHOTS[4].splice(6, 3, CASE.side_caption || 'Hai bên đường: nhà, cây, cột điện đều dựng lại từ chính video', 'Hai bên', null);   /* ca không có rừng sinh bù */
 const T_IN = 1.1, T_OUT = 4.6;                       // 0–1,1 s: tấm tên; tới 4,6 s: video thật giữa màn hình rồi camera lùi ra
 SHOTS[1][8][1][0] = A.points_k ?? 0; SHOTS[1][8][2][0] = Math.round(A.length_m); if (HJ && CASE.forest !== false) SHOTS[4][8] = [[NTREE, 'cây cao su'], [Math.round(HJ.edge_m), 'mét bìa rừng đo được']];
 let SPLIT = false, NOVID = false; const SV = $('sv'), SVC = $('svc').getContext('2d');
 // media.json: {"video": "real.mp4"} khi có video gốc đặt cạnh trang; {"video": null} thì nửa trên dùng các tờ khung hình nhỏ (src_*.jpg) đã có sẵn
 let MEDIA = { video: null }; fetch('media.json').then(r => r.ok ? r.json() : null).then(m => { if (m) MEDIA = m; if (MEDIA.video) { NOVID = false; SV.hidden = false; $('svc').hidden = true; $('svl').innerHTML = '<i></i>Video gốc<small>chạy cùng thời điểm với cảnh dựng bên dưới</small>'; if (SPLIT && !SV.src) setSplit(true); } }).catch(() => {});
-function useSheets() { NOVID = true; SV.hidden = true; $('svc').hidden = false; $('svl').innerHTML = '<i></i>Video gốc<small>khung hình 6/giây (chưa có tệp video đầy đủ)</small>'; }
+function useSheets() { NOVID = true; SV.hidden = true; $('svc').hidden = false; $('svl').innerHTML = `<i></i>Video gốc<small>khung hình ${FPS}/giây (chưa có tệp video đầy đủ)</small>`; }
 function setSplit(on) { SPLIT = on; document.body.classList.toggle('split', on); $('bsp').setAttribute('aria-pressed', String(on)); try { localStorage.setItem('rv_split', on ? '1' : '0'); } catch (e) {}
   if (on && MEDIA.video && !SV.src) { SV.preload = 'auto'; SV.src = MEDIA.video; SV.addEventListener('error', async () => { if (SV.dataset.blob) return; SV.dataset.blob = '1'; try { const r = await fetch(MEDIA.video); if (!r.ok) throw new Error('HTTP ' + r.status); SV.src = URL.createObjectURL(await r.blob()); } catch (e) { useSheets(); } }, { once: true }); }   /* nếu trình xem chặn phát thẳng tệp video thì nạp qua blob */
   if (on && !MEDIA.video) useSheets(); if (!on) SV.pause();

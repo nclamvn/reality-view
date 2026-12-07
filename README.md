@@ -151,14 +151,14 @@ Thời gian máy chạy đo được cho ca cao tốc:
 
 ---
 
-## Ba ca thực nghiệm
+## Bốn ca thực nghiệm
 
-| | [Ca 01 · Phố Hoàng Hoa Thám, Hà Nội](cases/01-pho-hoang-hoa-tham/) | [Ca 02 · Cao tốc Phan Thiết – Dầu Giây](cases/02-cao-toc-phan-thiet-dau-giay/) | [Ca 03 · Cao tốc Pháp Vân – Cầu Giẽ](cases/03-cao-toc-phap-van-cau-gie/) |
-|---|---|---|---|
-| Video | 93 s, phố đông xe máy | 66 s, cao tốc | 43,5 s, đô thị, cầu cạn, nhiều xe |
-| Độ giống | 16,7 dB, SSIM 0,62 | 16,92 dB, SSIM 0,751 | 20,63 dB, SSIM 0,727 (khung không học) |
-| Bài học | Trần chất lượng do dữ liệu quyết định: một camera, video nén hai lần, phía sau nhà không có thông tin | Đo, không bịa: lưới đo được cho vật cứng, chỉ phát lại xe thật, mọi thay đổi qua vòng đo | Kiểm chứng phương pháp trên video thứ hai: mọi khác biệt dồn vào `case.json`; lỗi thật nằm ở dữ liệu (taplo bị nhận là xe, chỗ cắt dựng, tiêu cự trôi, xe tải che làm đứt quỹ đạo) và đều có cổng bắt |
-| Trạng thái | Đóng băng (POC đầu) | Bản tham chiếu, dây chuyền chạy lại được | Đạt, xem [README ca 03](cases/03-cao-toc-phap-van-cau-gie/README.md) |
+| | [Ca 01 · Phố Hoàng Hoa Thám, Hà Nội](cases/01-pho-hoang-hoa-tham/) | [Ca 02 · Cao tốc Phan Thiết – Dầu Giây](cases/02-cao-toc-phan-thiet-dau-giay/) | [Ca 03 · Cao tốc Pháp Vân – Cầu Giẽ](cases/03-cao-toc-phap-van-cau-gie/) | [Ca 04 · Loop 202, Arizona](cases/04-cao-toc-arizona-tesla/) |
+|---|---|---|---|---|
+| Video | 93 s, phố đông xe máy | 66 s, cao tốc | 43,5 s, đô thị, cầu cạn, nhiều xe | 29,8 s, bản ghi màn hình Tesla FSD, ống hẹp, nhiều xe |
+| Độ giống | 16,7 dB, SSIM 0,62 | 16,92 dB, SSIM 0,751 | 20,63 dB, SSIM 0,727 (khung không học) | 22,20 dB, SSIM 0,861, LPIPS 0,480 (khung không học; cảnh hai bên còn yếu) |
+| Bài học | Trần chất lượng do dữ liệu quyết định: một camera, video nén hai lần, phía sau nhà không có thông tin | Đo, không bịa: lưới đo được cho vật cứng, chỉ phát lại xe thật, mọi thay đổi qua vòng đo | Kiểm chứng phương pháp trên video thứ hai: mọi khác biệt dồn vào `case.json`; lỗi thật nằm ở dữ liệu (taplo bị nhận là xe, chỗ cắt dựng, tiêu cự trôi, xe tải che làm đứt quỹ đạo) và đều có cổng bắt | Thước mét lấy từ tốc độ in trên màn hình; khi SfM trôi thì dùng đo đường + hình học cực tuyến; bộ huấn luyện splat cắt mất hai đầu tuyến nếu điểm khởi tạo dồn dọc tuyến |
+| Trạng thái | Đóng băng (POC đầu) | Bản tham chiếu, dây chuyền chạy lại được | Đạt, xem [README ca 03](cases/03-cao-toc-phap-van-cau-gie/README.md) | Bản 1 đã đăng; huấn luyện lại với vòm xa và bản 2 (Difix) chưa chạy, xem [README ca 04](cases/04-cao-toc-arizona-tesla/README.md) |
 
 ---
 

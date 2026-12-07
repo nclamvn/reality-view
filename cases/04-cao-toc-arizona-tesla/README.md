@@ -13,8 +13,9 @@
 | Tỉ lệ mét | khớp OpenStreetMap | khớp OpenStreetMap | tốc độ in trên màn hình |
 | Tư thế camera | SfM (COLMAP) | SfM, tiêu cự chốt | đo đường từ màn hình + hình học cực tuyến, rồi chỉnh bó |
 | Xe thật phát lại | 12 | 21 | 32 (36 vết, bốn cặp gộp; một xe đầu kéo đặt theo số đo tay) |
+| Vật dựng lại | | | 5 tấm biển nướng từ video, 8 cột đèn, 15 cột điện, hộ lan, chiều ngược lại, cây bụi, dải chân trời |
 
-## Kết quả (bản 1 và 1.1)
+## Kết quả (bản 1, 1.1, 1.2)
 
 Đo trên 6 khung **không có trong dữ liệu học** (khung 30, 90, …, 330), ở đúng tư thế camera thật, bỏ vùng có xe và lớp phủ màn hình.
 
@@ -24,7 +25,8 @@
 | Ca 03 | 20,63 | 0,727 | 0,691 | 0,382 |
 | Ca 04, lượt huấn luyện A một mình | 22,20 | 0,861 | 0,437 | 0,480 |
 | Ca 04 bản 1 (ghép lượt A và lượt B) | 23,37 | 0,873 | 0,627 | 0,455 |
-| **Ca 04 bản 1.1** (mặt đường làm sạch, vạch sơn vẽ lại) | **23,47** | **0,875** | **0,603** | **0,419** |
+| Ca 04 bản 1.1 (mặt đường làm sạch, vạch sơn vẽ lại) | 23,47 | 0,875 | 0,603 | 0,419 |
+| **Ca 04 bản 1.2** (bỏ bóng ma, dựng lại biển, cột, hộ lan; thêm phần dựng bù) | **22,77** | **0,850** | **0,536** | **0,425** |
 
 Theo vùng (bản 1): trời 30,1 dB, mặt đường 22,6 dB, công trình hai bên 21,2 dB, cây bụi 23,1 dB.
 
@@ -67,6 +69,39 @@ Chân thật hơn:
 Trên khung giữ lại: LPIPS 0,455 → 0,419, PSNR 23,37 → 23,47 dB (mặt đường 22,6 → 22,8 dB), khớp cạnh 0,627 → 0,603. Khớp cạnh giảm vì vạch sơn vẽ lại hẹp và sắc hơn vạch trong video, lệch vài cm thì mất điểm cạnh.
 
 Chưa sửa được: cây và biển báo nổi lơ lửng ở hai bên (splat thưa ngoài ống kính hẹp), mẫu xe đầu kéo vẫn là khối dựng tay.
+
+## Bản 1.2: bỏ bóng ma, vật thể nguyên vẹn
+
+Ảnh chụp từ camera ảo của bản 1.1 còn đầy vệt mờ lơ lửng: splat chỉ đúng khi nhìn từ đúng chỗ camera thật đã đứng, lệch góc là thành vệt. Vòng này thay hẳn các vật đứng lớn bằng vật dựng sạch và bỏ phần splat còn lại không đáng tin.
+
+![Cùng thời điểm, cùng góc máy: bản 1.1 bên trái, bản 1.2 bên phải](../../docs/img/arizona_vat_the.jpg)
+
+**Tấm ảnh nướng từ video** (`08_cards.py`, `bake.py`). Giá biển long môn ở mét 320, biển "Gateway / Exit 34B" ở mét 580, biển báo nhập làn màu vàng và hai biển quảng cáo là các mặt phẳng thẳng đứng. Mặt phẳng lấy từ điểm SfM nằm trên mặt biển. Mỗi điểm ảnh của tấm lấy màu từ khung nhìn nó nét nhất mà không bị xe hay lớp phủ che. Độ trong suốt phải qua hai phép thử cùng lúc. Một là khác màu trời ở chính khung nét nhất. Hai là khác trời ở ít nhất 85 % số khung thấy điểm đó: vật nằm đúng trên mặt phẳng thì khung nào cũng thấy, vật ở xa phía sau trượt đi theo thị sai. Phép thử thứ hai loại được cột đèn, cột điện và biển phía sau lọt vào mặt phẳng. Khung đỡ cong của giá long môn và cánh tay biển Gateway dựng bằng ống thép thật, đặt theo đường viền đo trên ảnh nướng, nên nhìn từ trên cao vẫn tròn.
+
+**Cột đèn và cột điện.** Vị trí lấy từ cụm điểm SfM cao trên 4 m. Với cột đèn, điểm SfM nằm chủ yếu trên cánh tay: chân cột ở đầu xa đường, cánh tay vươn về phía đường. Chân cột còn được tinh chỉnh bằng chính video (`polefit.py`): thân cột là vạch tối mảnh trên nền trời, chỗ đúng là nơi đoạn thẳng đứng chiếu vào mọi khung đều trùng vạch tối. Chỉ nhận khi điểm cao gấp ba nền và không chạm mép ô tìm, được 5 trên 8 cột đèn. Cột điện bên trái theo một hàng cách nhau khoảng 100 m, có xà ngang, sứ và dây võng nối các cột cùng hàng.
+
+**Bỏ splat bóng ma** (`12b_cut_objects.py`). Bỏ splat ở chỗ đã có vật dựng lại, trên các làn xe (vệt xe chạy qua), trên lề phải và nhánh ra từ 1,3 m tới 4,5 m (vệt xe trên nhánh ra, nóc thùng xe đầu kéo), vệt xanh sẫm (màu cabin xe đầu kéo và vệt đường dẫn lọt qua mặt nạ), sương mờ đục dưới 12 %, đốm mờ hay to ở nền xa, và cụm quá thưa ngoài đường (dưới 25 splat trong bán kính 2,5 m). Còn 8,3 nghìn trên 37,5 nghìn splat. Phần giữ lại chủ yếu là mặt đất ven đường và cây bụi đủ dày.
+
+**Phần dựng bù** (không phải số đo, chỉ cho cảnh đủ đầy khi nhìn từ góc khác):
+- hộ lan thép bên trái (lat −15,85 m, cao 0,82 m) và lòng đường chiều ngược lại bên kia hộ lan. Vị trí ngang của chiều ngược lại đo từ chân hộp nhận dạng của xe ngược chiều: −17 tới −30 m;
+- cây bụi sa mạc thưa, khối đa diện thấp màu xanh xám và nâu khô, dày ở gần đường, thưa dần ra xa;
+- dải chân trời (`10c_horizon.py`): núi và khu nhà rất xa ghép từ video theo hướng nhìn, lấy trung vị qua mọi khung nên vật gần bị gạt bỏ, vẽ trên dải cầu đi theo camera;
+- đầu kéo màu trắng bạc như video, thêm váy chắn gió hai bên rơ-moóc.
+
+![Góc Trên cao, gần giá long môn](../../docs/img/arizona_tren_cao.jpg)
+
+**Đổi lại trên khung giữ lại**: PSNR 23,47 → 22,77 dB, SSIM 0,875 → 0,850, khớp cạnh 0,603 → 0,536, LPIPS 0,419 → 0,425. Đo tách từng phần cho thấy vì sao:
+
+| Biến thể (khung giữ lại) | PSNR | Khớp cạnh | Trời (dB) |
+|---|---|---|---|
+| Chỉ lọc bóng ma, không vật dựng lại | 21,77 | 0,319 | 31,3 |
+| + tấm biển và cột (không dây, không bụi, không dải chân trời) | 22,75 | 0,534 | 28,8 |
+| + dải chân trời | 22,96 | 0,555 | 28,7 |
+| + dây điện và cây bụi (bản đăng) | 22,77 | 0,536 | 29,1 |
+
+Lọc bóng ma làm trời sạch hơn (30,1 → 31,3 dB) nhưng mất cả vật thật ở xa. Tấm biển và cột lấy lại 1 dB. Cột và cánh tay đèn lệch vài điểm ảnh so với video nên trên nền trời vẫn tốn điểm. Cây bụi và dây điện là phần bịa thêm, khớp video kém hơn nên tốn 0,2 dB. Bản này đổi một ít độ khớp ở đúng góc camera thật lấy cảnh sạch ở mọi góc camera ảo, đúng yêu cầu của vòng này.
+
+Chưa làm: cột điện ở xa chỉ có những cột SfM bắt được (video thấy nhiều hơn); cây bụi đặt ngẫu nhiên chứ không theo vị trí thật; xe chiều ngược lại chưa phát lại.
 
 ## Những gì video này buộc phải làm khác
 

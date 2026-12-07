@@ -136,6 +136,9 @@ const EXPO = await fetch('exposure.json').then(r => r.ok ? r.json() : null).catc
 const canvas = $('gl'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });   /* khử răng cưa làm trong khung đệm riêng của hậu kỳ (MSAA 4×) */
 renderer.setPixelRatio(Math.min(devicePixelRatio, +(Q.get('pr') || 2)));   // dựng ở đủ mật độ điểm ảnh của màn hình (tới 2×) renderer.toneMapping = THREE.NoToneMapping;
 const scene = new THREE.Scene(); scene.background = HAZE; scene.fog = new THREE.Fog(HAZE, 110, 260);
+/* bóng mềm dưới xe (dùng sớm: mẫu xe mình có thể nạp xong trước khi phần còn lại của cảnh dựng xong) */
+const shC = document.createElement('canvas'); shC.width = shC.height = 128; { const x = shC.getContext('2d'), g = x.createRadialGradient(64, 64, 6, 64, 64, 62); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
+const shM = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shC), transparent: true, depthWrite: false });
 const camera = new THREE.PerspectiveCamera(56, 1, 0.1, 2000);
 const spark = new SparkRenderer({ renderer, minSortIntervalMs: 0, maxStdDev: +(Q.get('msd') || Math.sqrt(8)), minPixelRadius: +(Q.get('mpr') ?? 0), preBlurAmount: +(Q.get('pb') || 0), blurAmount: +(Q.get('ba') ?? 0.3), focalAdjustment: +(Q.get('fa') ?? 1) }); scene.add(spark);
 
@@ -403,6 +406,83 @@ try { RJ = await fetch('road.json').then(r => r.json()); const TL = new THREE.Te
       scene.add(new THREE.Mesh(gb, new THREE.MeshLambertMaterial({ color: topC, side: THREE.DoubleSide }))); }
   } catch (e) { console.warn('không nạp được dải phân cách', e); }
 } catch (e) { console.warn('không nạp được mặt đường', e); RJ = null; }
+// ── Vật đứng dựng lại sạch (bước 08): giá biển long môn, biển chỉ dẫn, biển quảng cáo là tấm ảnh nướng từ chính video (màu và chữ đúng như video, mép cắt theo
+//    độ khác màu trời, xem pipeline/08_cards.py); cột đèn, cột điện, dây điện dựng hình khối theo vị trí đo từ điểm SfM. Splat cũ ở chỗ các vật này đã bị bỏ (12b)
+const OBJ = new THREE.Group(); scene.add(OBJ); let HORIZ = null; if (Q.get('obj') === '0') OBJ.visible = false;   /* obj=0, wire=0, shrub=0, hz=0: tắt từng phần để đo riêng */
+try { const OJ = RJ ? await fetch('objects.json').then(r => r.ok ? r.json() : null).catch(() => null) : null;
+  if (OJ) { const NS = RJ.st.length - 1;
+    /* điểm theo hệ đường → thế giới; ngoài hai đầu tuyến kéo thẳng theo tiếp tuyến */
+    const rw = (sa, lat, h) => { const k = sa < 0 ? 0 : sa > NS ? NS - 1 : null, ss = clamp(sa, 0, NS - 0.001); let x = roadAt(ss, 'x'), z = roadAt(ss, 'z'), y = roadAt(ss, 'y'); const nx = roadAt(ss, 'nx'), nz = roadAt(ss, 'nz');
+      if (k !== null) { const tx = RJ.x[k + 1] - RJ.x[k], tz = RJ.z[k + 1] - RJ.z[k], L = Math.hypot(tx, tz), e = sa - ss; x += tx / L * e; z += tz / L * e; } return new THREE.Vector3(x + nx * lat, y + h, z + nz * lat); };
+    const TL2 = new THREE.TextureLoader(), metal = new THREE.MeshStandardMaterial({ color: 0x8f969c, roughness: 0.45, metalness: 0.7, fog: false }), wood = new THREE.MeshStandardMaterial({ color: 0x5e4f40, roughness: 0.9, fog: false }), dark = new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.6, metalness: 0.3, fog: false });
+    for (const c of OJ.cards) { const [l0, l1] = c.lat, [h0, h1] = c.h, at = (lt, hh) => rw(c.a * lt + c.s, lt, hh);
+      const g = new THREE.BufferGeometry(), q = [at(l0, h0), at(l1, h0), at(l0, h1), at(l1, h1)]; g.setAttribute('position', new THREE.Float32BufferAttribute(q.flatMap(v => [v.x, v.y, v.z]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setIndex([0, 1, 2, 2, 1, 3]); g.computeVertexNormals();
+      const [tx, ta] = await Promise.all([TL2.loadAsync(`obj/${c.name}.jpg`), TL2.loadAsync(`obj/${c.name}_a.png`)]); tx.colorSpace = THREE.SRGBColorSpace; for (const t of [tx, ta]) { t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.generateMipmaps = true; }
+      const front = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tx, alphaMap: ta, alphaTest: 0.45, side: THREE.FrontSide, fog: false, toneMapped: false }));
+      const back = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...c.back, THREE.SRGBColorSpace), alphaMap: ta, alphaTest: 0.45, side: THREE.BackSide, roughness: 0.6, metalness: 0.4, fog: false }));   /* mặt sau: tôn xám, cùng đường viền */
+      /* mặt trước của tấm phải quay về phía xe tới: nếu pháp tuyến cùng chiều đi thì đảo thứ tự đỉnh */
+      const nrm = new THREE.Vector3().subVectors(q[1], q[0]).cross(new THREE.Vector3().subVectors(q[2], q[0])), hd0 = rw(c.s + 1, 0, 0).sub(rw(c.s - 1, 0, 0)); if (nrm.dot(hd0) > 0) { g.setIndex([0, 2, 1, 2, 3, 1]); }
+      OBJ.add(front, back); }
+    for (const pp of OJ.pipes || []) { const c = OJ.cards.find(k => k.name === pp.card); if (!c) continue; const cv = new THREE.CatmullRomCurve3(pp.pts.map(([lt, hh]) => rw(c.a * lt + c.s, lt, hh)), false, 'centripetal', 0.2); OBJ.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 48, pp.r, 10, false), metal)); }
+    const pow = OJ.poles.filter(p => p.kind === 'power').sort((a, b) => a.s - b.s), ends = new Map();
+    for (const p of OJ.poles) { const base = rw(p.s, p.lat, 0), H = p.h, hd = rw(p.s + 1, p.lat, 0).sub(rw(p.s - 1, p.lat, 0)).setY(0).normalize(), side = new THREE.Vector3(hd.z, 0, -hd.x);   /* side: hướng ngang về phía lat giảm (về tim đường với cột bên phải) */
+      if (p.kind === 'light') { const r0 = 0.17, r1 = 0.09, pole = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, H, 12), metal); pole.position.copy(base).add(new THREE.Vector3(0, H / 2, 0)); OBJ.add(pole);
+        const top = base.clone().add(new THREE.Vector3(0, H - 0.9, 0)), tip = top.clone().addScaledVector(side, p.arm).add(new THREE.Vector3(0, 0.55, 0));   /* cánh tay vươn ra đường, cong lên ở gốc */
+        const arm = new THREE.CatmullRomCurve3([top, top.clone().addScaledVector(side, 0.6).add(new THREE.Vector3(0, 0.5, 0)), top.clone().addScaledVector(side, 1.6).add(new THREE.Vector3(0, 0.75, 0)), tip]); OBJ.add(new THREE.Mesh(new THREE.TubeGeometry(arm, 24, 0.065, 8, false), metal));
+        const lum = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.8), dark); lum.position.copy(tip).addScaledVector(side, 0.3).add(new THREE.Vector3(0, -0.06, 0)); lum.lookAt(lum.position.clone().add(side)); OBJ.add(lum); }
+      else { const tall = H > 19, pole = new THREE.Mesh(new THREE.CylinderGeometry(tall ? 0.22 : 0.13, tall ? 0.45 : 0.19, H, 10), tall ? metal : wood); pole.position.copy(base).add(new THREE.Vector3(0, H / 2, 0)); OBJ.add(pole);
+        const arms = tall ? [[H - 1.2, 5.5], [H - 4.2, 6.5], [H - 7.2, 5.5]] : [[H - 0.6, 2.6], [H - 2.0, 2.0]], pts = [];
+        for (const [ah, al] of arms) { const xa = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, al), tall ? metal : wood); xa.position.copy(base).add(new THREE.Vector3(0, ah, 0)); xa.lookAt(xa.position.clone().add(side)); OBJ.add(xa);
+          for (const f of [-0.45, 0, 0.45]) { const pt = base.clone().add(new THREE.Vector3(0, ah + 0.25, 0)).addScaledVector(side, f * al); pts.push(pt); const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.3, 6), dark); ins.position.copy(pt).add(new THREE.Vector3(0, -0.12, 0)); OBJ.add(ins); } }
+        ends.set(p, pts); } }
+    /* dây điện giữa hai cột liền nhau của cùng một hàng: đường dây võng (cosh) từ đầu sứ này sang đầu sứ kia */
+    const wm = new THREE.LineBasicMaterial({ color: 0x55534f, transparent: true, opacity: 0.3, fog: false });   /* dây mảnh: trong video gần như không thấy */
+    if (Q.get('wire') !== '0') for (let i = 0; i + 1 < pow.length; i++) { const a = pow[i], b = pow.slice(i + 1).find(q => Math.abs(q.lat - a.lat) < 9 && (q.h > 19) === (a.h > 19)); if (!b || b.s - a.s > 140) continue;
+      const pa = ends.get(a), pb = ends.get(b), n = Math.min(pa.length, pb.length, 3);   /* ba dây trên xà cao nhất */
+      for (let k = 0; k < n; k++) { const v = []; for (let j = 0; j <= 24; j++) { const t = j / 24, sag = (b.s - a.s) * 0.012 * (1 - (2 * t - 1) ** 2); v.push(pa[k].clone().lerp(pb[k], t).add(new THREE.Vector3(0, -sag, 0))); } OBJ.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(v), wm)); } }
+
+    /* dải chân trời (bước 10c): núi và khu nhà rất xa ghép từ video theo hướng nhìn, vẽ trên một dải cầu bán kính 850 m đi theo camera như bầu trời (vật ở xa vài km gần như không có thị sai) */
+    if (OJ.horizon && Q.get('hz') !== '0') { const HZ = OJ.horizon, f0 = new THREE.Vector3(HZ.h0[0], 0, HZ.h0[1]), r0 = new THREE.Vector3(-HZ.h0[1], 0, HZ.h0[0]), NA = 96, NE = 8, pos = [], uv = [], ix = [], RD = 850;
+      for (let j = 0; j <= NE; j++) for (let i = 0; i <= NA; i++) { const az = THREE.MathUtils.degToRad(-HZ.az + 2 * HZ.az * i / NA), el = THREE.MathUtils.degToRad(HZ.el[1] - (HZ.el[1] - HZ.el[0]) * j / NE), d = f0.clone().multiplyScalar(Math.cos(az) * Math.cos(el)).addScaledVector(r0, Math.sin(az) * Math.cos(el)).setY(Math.sin(el)).multiplyScalar(RD);
+        pos.push(d.x, d.y, d.z); uv.push(i / NA, 1 - j / NE); if (i < NA && j < NE) { const q = j * (NA + 1) + i; ix.push(q, q + NA + 1, q + 1, q + 1, q + NA + 1, q + NA + 2); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
+      const tx = await TL2.loadAsync('horizon.png'); tx.colorSpace = THREE.SRGBColorSpace; HORIZ = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false })); HORIZ.renderOrder = -5; HORIZ.frustumCulled = false; scene.add(HORIZ); }
+    /* hộ lan thép bên trái (case.json rail_left: lat, cao) ngăn với chiều ngược lại: thanh sóng liền theo tuyến và cột thép mỗi 1,9 m */
+    if (CASE.rail_left) { const [RL, RH] = CASE.rail_left, pos = [], ix = [], S0 = -30, S1 = RJ.len + 30; let n = 0;
+      for (let sa = S0; sa <= S1; sa += 2) { const a1 = rw(sa, RL, RH), a0 = rw(sa, RL, RH - 0.32); pos.push(a0.x, a0.y, a0.z, a1.x, a1.y, a1.z); if (n) { const q = 2 * n - 2; ix.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } n++; }
+      const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setIndex(ix); bg.computeVertexNormals(); OBJ.add(new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ color: 0xa3a8ac, roughness: 0.35, metalness: 0.8, side: THREE.DoubleSide, fog: false })));
+      const NP = Math.floor((S1 - S0) / 1.905), post = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, RH, 0.15), dark, NP), m4 = new THREE.Matrix4();
+      for (let k = 0; k < NP; k++) { const sa = S0 + k * 1.905, b = rw(sa, RL - 0.12, RH / 2), hd = rw(sa + 1, 0, 0).sub(rw(sa - 1, 0, 0)); m4.makeRotationY(Math.atan2(hd.x, hd.z)).setPosition(b); post.setMatrixAt(k, m4); } OBJ.add(post); }
+    /* lòng đường chiều ngược lại bên kia hộ lan (case.json opp_road: [lat ngoài, lat trong], vạch đứt, vạch liền): camera hầu như chỉ thấy xe chạy ở đó,
+       vị trí ngang đo từ chân hộp nhận dạng của xe ngược chiều (−17 … −30 m). Mặt đường dựng bù theo quy cách, không phải ảnh ghép */
+    if (CASE.opp_road) { const [A0, A1] = CASE.opp_road.band, DL = CASE.opp_road.dash, SL = CASE.opp_road.solid, pos = [], uv = [], ix = []; let n = 0;
+      for (let sa = -40; sa <= RJ.len + 300; sa += 2) { const p0 = rw(sa, A0, -0.03), p1 = rw(sa, A1, -0.03); pos.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z); uv.push(A0, sa, A1, sa); if (n) { const q = 2 * n - 2; ix.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } n++; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
+      const lines = DL.map(l => `step(abs(l - (${l.toFixed(2)})), 0.07) * step(fract((u.y + 3.0) / 12.2), 0.25)`).concat(SL.map(l => `step(abs(l - (${l.toFixed(2)})), 0.08)`)).join(' + ');
+      OBJ.add(new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: roadU, vertexShader: 'varying vec2 u; varying vec3 w; void main(){ u = uv; w = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }',
+        fragmentShader: `varying vec2 u; varying vec3 w; uniform vec3 car, haze; uniform float R; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
+          void main(){ float l = u.x, px = max(length(vec2(dFdx(w.x), dFdy(w.x))), length(vec2(dFdx(w.z), dFdy(w.z)))); vec3 c = vec3(0.155, 0.165, 0.175) * (1.0 + (vn(w.xz * 21.0) - 0.5) * 0.13 * clamp(1.0 - px * 14.0, 0.0, 1.0) + (vn(w.xz * 1.7) - 0.5) * 0.08);
+            float ln = clamp(${lines}, 0.0, 1.0) * clamp(1.0 - px * 6.0, 0.25, 1.0); c = mix(c, vec3(0.5, 0.48, 0.45), ln); float d = distance(w.xz, car.xz); c = mix(c, haze, smoothstep(R - 14.0, R + 12.0, d)); gl_FragColor = vec4(c, 1.0);
+            #include <colorspace_fragment>
+          }` }))); }
+    /* cây bụi sa mạc dựng bù (case.json shrubs: mật độ gần, xa): khối đa diện thấp, màu xanh xám và nâu khô như bụi creosote trong video; dày ở gần đường, thưa dần ra xa,
+       tránh lòng đường, chiều ngược lại, chân cột và biển. Không phải số đo: video không cho biết từng bụi ở đâu */
+    if (CASE.shrubs && Q.get('shrub') !== '0') { const [d0, d1] = CASE.shrubs, rnd = (k => () => (k = (k * 16807) % 2147483647) / 2147483647)(12345), list = [];
+      const avoid = OJ.poles.map(p => [p.s, p.lat, 3]).concat(OJ.cards.map(c => [c.s + c.a * (c.lat[0] + c.lat[1]) / 2, (c.lat[0] + c.lat[1]) / 2, (c.lat[1] - c.lat[0]) / 2 + 2]));
+      for (let sa = -150; sa < RJ.len + 300; sa += 4) for (const sd of [-1, 1]) for (let lt = sd > 0 ? 17.5 : 31.5; lt < 320; lt += 4) {
+        const dens = 16 / (lt < 60 ? d0 : mix(d0, d1, clamp((lt - 60) / 200, 0, 1))); if (rnd() > dens) continue;
+        const ss = sa + rnd() * 4, ll = sd * (lt + rnd() * 4); if (avoid.some(([a, b, r]) => Math.hypot(ss - a, ll - b) < r)) continue; list.push([ss, ll]); }
+      /* một bụi = ba khối đa diện nhỏ lệch nhau, mặt gồ ghề: dáng bụi thưa, không thành hòn đá tròn */
+      const parts = [[0, 0, 0, 0.62], [0.45, -0.05, 0.2, 0.48], [-0.38, -0.08, -0.25, 0.5]].map(([ox, oy, oz, r], j) => { const g = new THREE.IcosahedronGeometry(r, 0).toNonIndexed(), q = g.attributes.position; for (let k = 0; k < q.count; k++) { const x = q.getX(k), y = q.getY(k), z = q.getZ(k), f = 1 + Math.sin(x * 9.1 + z * 6.7 + j) * 0.25 + Math.sin(y * 11.3 - x * 4.9) * 0.2; q.setXYZ(k, x * f + ox, Math.max(y * f * 0.85 + oy, -0.1) + 0.32, z * f + oz); } return g; });
+      const n3 = parts.reduce((a, g) => a + g.attributes.position.count, 0), arr = new Float32Array(n3 * 3); let o3 = 0; for (const g of parts) { arr.set(g.attributes.position.array, o3); o3 += g.attributes.position.array.length; }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(arr, 3)); const pa = geo.attributes.position, vc = []; for (let k = 0; k < pa.count; k++) { const g = 0.5 + 0.5 * clamp(pa.getY(k) / 0.9, 0, 1); vc.push(g, g, g); }
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(vc, 3)); geo.computeVertexNormals();
+      const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, fog: true }), list.length), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), sc3 = new THREE.Vector3(), col = new THREE.Color();
+      const PAL = [[0.33, 0.34, 0.26], [0.38, 0.37, 0.29], [0.29, 0.31, 0.24], [0.44, 0.41, 0.33], [0.5, 0.45, 0.36]];
+      list.forEach(([ss, ll], k) => { const w = 0.6 + rnd() * 1.1, h = w * (0.6 + rnd() * 0.35); q4.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28); sc3.set(w, h, w * (0.8 + rnd() * 0.4)); m4.compose(rw(ss, ll, -0.05), q4, sc3); im.setMatrixAt(k, m4); col.setRGB(...PAL[Math.floor(rnd() * PAL.length)], THREE.SRGBColorSpace); im.setColorAt(k, col); });
+      OBJ.add(im); }
+  } } catch (e) { console.warn('không nạp được vật dựng lại', e); }
 
 // ── Xe thật từ video: chỉ những xe camera thực sự thấy, không sinh thêm xe nào (vehicles.py). Mỗi xe được nhận dạng và bám theo qua các khung (YOLO + ByteTrack),
 // vị trí 3D suy từ chỗ bánh chạm đường (hoặc từ bề ngang hộp với xe bên kia dải phân cách), tốc độ và chiều chạy đo từ chính chuyển động của nó, màu sơn lấy từ ảnh.
@@ -411,8 +491,6 @@ const ARC = [0]; for (let i = 1; i < P.length; i++) ARC.push(ARC[i - 1] + P[i].d
 const arcAtT = t => { const u = clamp(t * FPS, 0, P.length - 1.001), i = Math.floor(u); return mix(ARC[i], ARC[i + 1], u - i); };
 const tAtArc = a => { let lo = 0, hi = P.length - 1; a = clamp(a, 0, ARC[hi] - 0.01); while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ARC[m] > a) hi = m; else lo = m; } return (lo + (a - ARC[lo]) / Math.max(ARC[hi] - ARC[lo], 1e-6)) / FPS; };
 const camFwd = new THREE.Vector3(); const traffic = new THREE.Group(); scene.add(traffic);
-const shC = document.createElement('canvas'); shC.width = shC.height = 128; { const x = shC.getContext('2d'), g = x.createRadialGradient(64, 64, 6, 64, 64, 62); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
-const shM = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shC), transparent: true, depthWrite: false });
 /* bóng đổ có hướng: một tấm chữ nhật mép mềm, trải từ chân xe ra phía khuất nắng một đoạn bằng chiều cao xe × cot(độ cao mặt trời) */
 const shBC = document.createElement('canvas'); shBC.width = shBC.height = 96; { const x = shBC.getContext('2d'), im = x.createImageData(96, 96); for (let j = 0; j < 96; j++) for (let i = 0; i < 96; i++) { const x1 = Math.abs(i - 47.5) / 47.5, y1 = Math.abs(j - 47.5) / 47.5, d = (x1 ** 3 + y1 ** 3) ** (1 / 3), a = 1 - clamp((d - 0.6) / 0.4, 0, 1); im.data[(j * 96 + i) * 4 + 3] = 255 * a * a * (3 - 2 * a); }   /* hình siêu elip: góc tròn, mép mềm; nửa độ đậm ở 0,8 bán kính */ x.putImageData(im, 0, 0); }
 const shBM = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shBC), color: new THREE.Color(0.012, 0.018, 0.035), opacity: CASE.sun_shadow ?? 0.5, transparent: true, depthWrite: false }), shBG = new THREE.PlaneGeometry(1, 1);
@@ -446,7 +524,7 @@ const loadVeh = n => vehCache[n] ??= gl2.loadAsync(`veh/${n}.wasm`)   /* .glb ma
 function hashId(x) { let h = Math.imul(x | 0, 2654435761) >>> 0; h = (h ^ (h >>> 15)) >>> 0; return h; }
 /* Xe đầu kéo kiểu Mỹ với rơ-moóc thùng 16 m (ca 04: xe tải dài chạy kèm bên phải suốt 15 giây; mẫu xe tải thùng 7 m không thay được). Dựng bằng khối, gốc ở giữa chiều dài, mũi xe về −z */
 function mkSemi(rgb) { const g = new THREE.Group(), std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.15, ...o }), TL = 16.2, L = 21.6, z0 = -L / 2, zt = L / 2 - TL / 2;
-  const cab = std(0x1f4f8f, { roughness: 0.32, metalness: 0.35 }), dk = std(0x17191c, { roughness: 0.85 }), glass = std(0x1b242c, { roughness: 0.08, metalness: 0.7 }), chrome = std(0xb8bcc2, { metalness: 0.9, roughness: 0.25 });
+  const cab = std(CASE.semi_cab || 0x1f4f8f, { roughness: 0.32, metalness: 0.35 }),   /* case.json semi_cab: màu đầu kéo đo từ video (ca 04: trắng bạc) */ dk = std(0x17191c, { roughness: 0.85 }), glass = std(0x1b242c, { roughness: 0.08, metalness: 0.7 }), chrome = std(0xb8bcc2, { metalness: 0.9, roughness: 0.25 });
   const box = std(0xe9eaec, { roughness: 0.6, map: ribTex.clone() }); if (rgb) box.color.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace); box.map.repeat.set(TL / 2, 1); box.map.needsUpdate = true;
   const B = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
   B(2.2, 1.15, 2.3, cab, 0, 1.55, z0 + 1.25); B(2.0, 0.9, 0.06, chrome, 0, 1.5, z0 + 0.08); B(2.5, 0.34, 0.3, chrome, 0, 0.72, z0 + 0.1);                                  // nắp máy, mặt ca-lăng, cản trước
@@ -456,7 +534,8 @@ function mkSemi(rgb) { const g = new THREE.Group(), std = (c, o = {}) => new THR
   B(1.1, 0.3, 7.4, dk, 0, 0.95, z0 + 4.6); B(0.32, 0.18, 0.05, new THREE.MeshBasicMaterial({ color: 0xfff6dc }), -0.9, 1.25, z0 + 0.06); B(0.32, 0.18, 0.05, new THREE.MeshBasicMaterial({ color: 0xfff6dc }), 0.9, 1.25, z0 + 0.06);
   B(2.6, 2.9, TL, box, 0, 2.62, zt); B(2.62, 0.07, TL, chrome, 0, 4.09, zt); B(2.62, 0.07, TL, chrome, 0, 1.15, zt); B(1.0, 0.3, TL - 3, dk, 0, 0.98, zt + 1.2);          // thùng rơ-moóc, nẹp, sắt-xi
   B(0.04, 2.7, 0.04, dk, 0, 2.62, L / 2 + 0.01); B(2.3, 0.12, 0.1, dk, 0, 0.62, L / 2 - 0.1); for (const x of [-0.9, 0.9]) B(0.1, 0.6, 0.1, dk, x, 0.88, L / 2 - 0.1);          // khe cửa sau, thanh chắn gầm
-  for (const x of [-0.5, 0.5]) B(0.12, 1.0, 0.12, dk, x, 0.6, zt - TL / 2 + 2.6);                                                                                           // chân chống
+  for (const x of [-0.5, 0.5]) B(0.12, 1.0, 0.12, dk, x, 0.6, zt - TL / 2 + 2.6);
+  if (CASE.semi_skirt) { const sk = std(0x9aa0a6, { roughness: 0.5, metalness: 0.4 }); for (const x of [-1.27, 1.27]) B(0.04, 0.72, 8.6, sk, x, 0.78, zt - TL / 2 + 7.4); }   /* váy chắn gió hai bên rơ-moóc, thấy rõ trong video */                                                                                           // chân chống
   const tail = new THREE.MeshStandardMaterial({ color: 0x3a0503, emissive: 0xff2010, emissiveIntensity: 1.2 }); B(0.34, 0.14, 0.04, tail, -1.0, 1.02, L / 2 + 0.02); B(0.34, 0.14, 0.04, tail, 1.0, 1.02, L / 2 + 0.02);
   const sig = new THREE.MeshStandardMaterial({ color: 0x3a2203, emissive: 0xff9a1a, emissiveIntensity: 0 }); B(0.16, 0.12, 0.04, sig, -1.2, 1.02, L / 2 + 0.02); B(0.16, 0.12, 0.04, sig, 1.2, 1.02, L / 2 + 0.02);
   const gW = new THREE.CylinderGeometry(0.52, 0.52, 0.6, 22); gW.rotateZ(Math.PI / 2); const gR = new THREE.CylinderGeometry(0.3, 0.3, 0.62, 14); gR.rotateZ(Math.PI / 2); const gS = new THREE.CylinderGeometry(0.52, 0.52, 0.34, 22); gS.rotateZ(Math.PI / 2); const wheels = [];
@@ -612,6 +691,7 @@ function frame(dt, now) {
       camera.updateMatrix(); camera.matrixAutoUpdate = false; camera.matrix.premultiply(Mi); camera.matrixWorld.copy(camera.matrix); camera.matrixWorldInverse.copy(camera.matrix).invert(); camera.matrixWorldAutoUpdate = false; } }
   // phơi sáng của camera thật (exposure.json, bước 03b): cảnh học trên ảnh đã cân phơi sáng, nên nhân lại hệ số của khung đang phát để khớp video gốc
   const exF = CMP !== null ? CMP : t * FPS; if (SKYT) skySeg(exF); const ex = EXPO && Q.get('ex') !== '0' ? Math.exp(expoAt(exF) - EXPO.ref) : 1; post.U.ex.value = ex;
+  if (HORIZ) HORIZ.position.copy(camera.position);
   if (GT) GT.begin(); const pp = (POSTON && CMP === null) || (CMP !== null && (Q.get('cmppost') === '1' || ex !== 1)); post.U.raw.value = CMP !== null && Q.get('cmppost') !== '1' ? 1 : 0; if (pp) post.begin(); renderer.render(scene, camera); TRIS = renderer.info.render.triangles; if (pp) post.end(now); if (GT) GT.end(); }
 // ── Hậu kỳ trong WebGL: làm nét, tương phản, bão hoà, viền tối, hạt phim và quầng nắng trong MỘT lượt vẽ.
 // Trước đây các hiệu ứng này là bộ lọc SVG/CSS và ba lớp phủ HTML trộn màu trên cả màn hình, trình duyệt phải xử lý lại mỗi khung (đo được ~1,5 ms/khung trên M1 Max).

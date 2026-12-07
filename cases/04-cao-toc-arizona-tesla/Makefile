@@ -8,7 +8,7 @@ V ?= v_moi
 FR ?= 30,90,150,210,270,330
 PY = python3
 
-.PHONY: all frames masks speed sfm exposure align road init sky train splat vehicles tiles video post gates test measure measure-ho holdout flicker smooth vehicle-sheet serve calib
+.PHONY: all frames masks speed sfm exposure align road init sky train splat vehicles tiles video post gates test measure measure-ho holdout flicker smooth objects vehicle-sheet serve calib
 
 all: frames masks speed sfm exposure align road init sky train splat vehicles tiles gates
 
@@ -25,7 +25,10 @@ init:     ; $(PY) pipeline/03d_init_points.py 0.3 work/dataset_eq && $(PY) pipel
 sky:      ; $(PY) pipeline/10b_sky.py
 # hai lượt huấn luyện (A: SfM + mặt đường, B: thêm vòm xa), mỗi lượt một bản đủ khung và một bản giữ khung; bước splat ghép A và B theo quãng đường
 train:    ; pipeline/11_train_splat.sh && RUN=b pipeline/11_train_splat.sh && HOLDOUT=10 pipeline/11_train_splat.sh && RUN=b HOLDOUT=10 pipeline/11_train_splat.sh
-splat:    ; $(PY) pipeline/12a_merge_runs.py work/splat/r12k.ply work/splat/r12k_b.ply work/splat/r12kf.ply && node pipeline/13_to_spz.js work/splat/r12kf.ply viewer/scene.wasm 3
+# vật dựng lại (bước 08: giá biển, biển, quảng cáo nướng từ video; cột đèn, cột điện) và dải chân trời (10c); cần trước bước splat để 12b bỏ splat cũ ở chỗ các vật
+objects:  ; $(PY) pipeline/08_cards.py && $(PY) pipeline/10c_horizon.py
+splat:    objects
+	$(PY) pipeline/12a_merge_runs.py work/splat/r12k.ply work/splat/r12k_b.ply work/splat/r12kf.ply && $(PY) pipeline/12b_cut_objects.py work/splat/r12kf.ply work/splat/r12kfc.ply && node pipeline/13_to_spz.js work/splat/r12kfc.ply viewer/scene.wasm 3
 vehicles: ; $(PY) pipeline/14_track.py track && $(PY) pipeline/15_vehicles.py && $(PY) tools/vehicle_sheet.py
 # tờ kiểm xe: work/seg/vehicle_sheet_*.jpg. Xem từng xe, ghi xe giả (bo) hoặc quỹ đạo đo tay (sua) vào pipeline/vehicles_review.json rồi chạy lại bước 15 TRƯỚC KHI ĐĂNG
 vehicle-sheet: ; $(PY) pipeline/15_vehicles.py && $(PY) tools/vehicle_sheet.py
@@ -45,8 +48,10 @@ measure:  ; FR=$(FR) node measure/measure.js $(V) "" && $(PY) measure/score.py $
 holdout:
 	rm -rf work/ho && mkdir -p work/ho && cp -r viewer work/ho/viewer && ln -s .. work/ho/work && ln -s ../../pipeline work/ho/pipeline && ln -s ../../case.json work/ho/case.json
 	cd work/ho && HOLDOUT=10 $(PY) pipeline/05_road_mosaic.py && $(PY) pipeline/06_road_band.py && HOLDOUT=10 $(PY) pipeline/10b_sky.py
-	$(PY) pipeline/12a_merge_runs.py work/splat/r12k_ho.ply work/splat/r12k_b_ho.ply work/splat/r12kf_ho.ply && node pipeline/13_to_spz.js work/splat/r12kf_ho.ply work/ho/viewer/scene.wasm 3
-	cd work/ho && $(PY) pipeline/16_tiles.py && HOLDOUT=10 $(PY) pipeline/07_road_paint.py
+	cd work/ho && $(PY) pipeline/16_tiles.py && HOLDOUT=10 $(PY) pipeline/07_road_paint.py && HOLDOUT=10 $(PY) pipeline/08_cards.py && HOLDOUT=10 $(PY) pipeline/10c_horizon.py
+	$(PY) pipeline/12a_merge_runs.py work/splat/r12k_ho.ply work/splat/r12k_b_ho.ply work/splat/r12kf_ho.ply
+	cd work/ho && $(PY) pipeline/12b_cut_objects.py work/splat/r12kf_ho.ply work/splat/r12kfc_ho.ply
+	node pipeline/13_to_spz.js work/splat/r12kfc_ho.ply work/ho/viewer/scene.wasm 3
 measure-ho: ; RV_ROOT=work/ho/viewer FR=$(FR) node measure/measure.js $(V)_ho "" && $(PY) measure/score.py $(V)_ho
 # chập chờn theo thời gian: 40 khung liền nhau, so với sàn của chính video thật
 flicker:  ; FR=$$(seq -s, 150 189) node measure/measure.js $(V)_seq "" && $(PY) measure/flicker.py $(V)_seq

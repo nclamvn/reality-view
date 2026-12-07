@@ -62,4 +62,5 @@ Video ca 02 là bản ghi màn hình một video YouTube của người khác, c
 |---|---|---|---|
 | Video đầu vào | @flightmediic trên X, bản ghi màn hình Tesla FSD v14.3 Lite | của người đăng | chỉ dùng nghiên cứu, không có trong kho |
 | Tesseract OCR | tesseract-ocr | Apache-2.0 | đọc chữ số tốc độ (`04s_speed_ocr.py`) |
+| Ảnh biển chỉ dẫn, biển quảng cáo, dải chân trời (`viewer/obj/`, `viewer/horizon.png`) | nướng từ khung của video đầu vào (bước 08, 10c) | như video đầu vào | sản phẩm phái sinh như ảnh mặt đường và splat; hai biển quảng cáo mang nội dung quảng cáo của bên thứ ba, chỉ để tái hiện cảnh |
 | Difix3D+ (`nvidia/difix`) | NVIDIA | NVIDIA License, chỉ nghiên cứu phi thương mại | dự kiến cho bản 2; đã tải trọng số, chưa chạy; không đưa mã hay trọng số vào kho |

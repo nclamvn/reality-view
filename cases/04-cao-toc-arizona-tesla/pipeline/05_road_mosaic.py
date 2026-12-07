@@ -18,18 +18,26 @@ IMG = os.environ.get('IMG', 'work/dataset_eq/images/' if os.path.isdir('work/dat
 HO = int(os.environ.get('HOLDOUT', 0)); USE_DIST = os.environ.get('DIST', '1') != '0'   # áp méo ống kính khi lấy màu (camlib)   # >0: không dùng khung i % HO == 0 (khung giữ lại để chấm điểm khách quan)
 def avoid(fi): return np.where(fi % HO == 0, np.maximum(fi - 1, 0), fi) if HO else fi   # thay khung giữ lại bằng khung ngay trước (lùi 5 m: điểm cần lấy màu vẫn còn trong khung nhìn)
 SHARP = float(os.environ.get('SHARP', 0))   # 0: trung vị (mặc định); >0: trộn có trọng số theo độ sắc^SHARP. Đã thử SHARP=2: ảnh sắc hơn 12% nhưng PSNR mặt đường giảm 0,8 dB (xem EXPERIMENTS)
+SHX = CFG.get('mosaic_shadow'); DETS = {d['name']: d['det'] for d in json.load(open('work/seg/det_rtdetr.json'))} if SHX else {}   # [bề ngang bóng / bề ngang xe (dương: bóng bên trái), phần cao hộp tính từ đáy lên, phần thêm dưới đáy]
 def load(i):
     if i not in imgs:
         if len(imgs) > 40: imgs.pop(next(iter(imgs)))
         n = F[i]['name']; im = cv2.imread(IMG + n); mk = cv2.imread('work/dataset/masks/' + n[:-4] + '.png', 0)
         g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.float32); sh = cv2.GaussianBlur(cv2.Laplacian(g, cv2.CV_32F, ksize=3) ** 2, (0, 0), 2.5)   # độ sắc cục bộ
+        if SHX:   # bóng nắng của xe đang chạy đổ lên mặt đường (nắng thấp): che thêm một hộp bên cạnh mỗi xe, chỉ riêng cho việc lấy màu mặt đường
+            for d in DETS.get(n, []):
+                x0, y0, x1, y1 = d['b']; w, h = x1 - x0, y1 - y0
+                if w < 24: continue
+                h = min(h, w); w = min(w, SHX[3] / SHX[0])   # xe tải dài sát bên: hộp gần hết khung, giới hạn bề ngang phần che thêm (SHX[3] điểm ảnh)
+                xa, xb = (x0 - SHX[0] * w, x0 + 0.2 * w) if SHX[0] > 0 else (x1 - 0.2 * w, x1 - SHX[0] * w); mk[max(0, int(y1 - SHX[1] * h)):max(0, int(y1 + SHX[2] * h)), max(0, int(xa)):max(0, int(xb))] = 0
         imgs[i] = (im, cv2.erode(mk, np.ones((9, 9), np.uint8)), sh)
     return imgs[i]
-K = 7; DOFF = [0, 3, 6, 9, 13, 17, 22]; out = np.zeros((nl, na, 3), np.uint8); mask = np.zeros((nl, na), np.uint8); CH = 1500
+MD = CFG.get('mosaic_dist', [9.0, 0.9, 4.0])   # camera cách điểm lấy màu ít nhất MD[0] m và |lệch ngang| / MD[1] + MD[2] m (MD[1] ≈ tan nửa góc nhìn ngang còn dùng được; ống hẹp của ca 04: 18, 0.36, 3)
+DOFF = CFG.get('mosaic_doff', [0, 3, 6, 9, 13, 17, 22]); K = len(DOFF); FK = CFG.get('mosaic_first_k', 0); DESH = CFG.get('mosaic_deshadow', False); out = np.zeros((nl, na, 3), np.uint8); mask = np.zeros((nl, na), np.uint8); CH = 1500 * 7 // K; lumF = np.zeros((nl, na), np.float32)   # FK > 0: mỗi điểm chỉ dùng FK mẫu hợp lệ gần nhất trong K ứng viên (xe trước che lâu, ca 04)
 A_LIM = int(os.environ.get('ALIM', na)); madl = []
 for a0 in range(0, min(na, A_LIM), CH):
     a1 = min(na, a0 + CH); w = a1 - a0; X = cx[a0:a1][None] + nx[a0:a1][None] * lats[:, None]; Z = cz[a0:a1][None] + nz[a0:a1][None] * lats[:, None]; Y = np.broadcast_to(cyy[a0:a1][None], X.shape)
-    D0 = np.maximum(9.0, np.abs(lats)[:, None] / 0.9 + 4.0); samp = np.zeros((K, nl, w, 3), np.float32); val = np.zeros((K, nl, w), bool); shp = np.zeros((K, nl, w), np.float32)
+    D0 = np.maximum(MD[0], np.abs(lats)[:, None] / MD[1] + MD[2]); samp = np.zeros((K, nl, w, 3), np.float32); val = np.zeros((K, nl, w), bool); shp = np.zeros((K, nl, w), np.float32)
     for k in range(K):
         fi = avoid(np.clip(np.searchsorted(c, arcs[a0:a1][None] - (D0 + DOFF[k])), 0, len(F) - 1)); fi = np.broadcast_to(fi, X.shape)
         for i in np.unique(fi):
@@ -38,14 +46,32 @@ for a0 in range(0, min(na, A_LIM), CH):
             x0 = np.clip(px, 0, C['w'] - 2).astype(int); y0 = np.clip(py, 0, C['h'] - 2).astype(int); ax = (np.clip(px, 0, C['w'] - 2) - x0)[:, None]; ay = (np.clip(py, 0, C['h'] - 2) - y0)[:, None]; I = im
             col = I[y0, x0] * (1 - ax) * (1 - ay) + I[y0, x0 + 1] * ax * (1 - ay) + I[y0 + 1, x0] * (1 - ax) * ay + I[y0 + 1, x0 + 1] * ax * ay; ok &= mk[y0, x0] > 127
             s = samp[k]; s[m] = col; v = val[k]; v[m] = ok; q = shp[k]; q[m] = sh[y0, x0]
+    if DESH:   # màu "không bóng": phân vị 70 theo từng kênh trên mọi ứng viên hợp lệ (bóng của xe chạy cùng chiều chỉ phủ một phần số mẫu; bóng đứng yên thì mẫu nào cũng có nên giữ nguyên)
+        Sa = np.sort(np.where(val[..., None], samp, np.nan), 0); ca = val.sum(0); ix = np.clip(np.floor(0.7 * (ca - 1)).astype(int), 0, K - 1); ref = np.take_along_axis(Sa, ix[None, ..., None], 0)[0]; del Sa
+    if FK:
+        cs = np.cumsum(val, 0); far = val & (cs > FK); val &= cs <= FK
+        if DESH: lf = np.where(far, samp @ np.array([0.11, 0.59, 0.3], np.float32), np.nan); lumF[:, a0:a1] = np.where(far.sum(0) >= 2, np.nanmedian(lf, 0), 0); del lf
     S = np.where(val[..., None], samp, np.nan); med = np.nanmedian(S, 0); lum = S @ np.array([0.11, 0.59, 0.3], np.float32); lm = np.nanmedian(lum, 0); mad = np.nanmedian(np.abs(lum - lm[None]), 0); cnt = val.sum(0)
     if SHARP > 0:   # trộn: bỏ mẫu lệch đồng thuận (xe, bóng di động), mẫu còn lại nặng theo độ sắc^SHARP
         cons = val & (np.abs(lum - lm[None]) <= 2.5 * mad[None] + 8); wgt = np.where(cons, (shp / (np.nanmax(np.where(cons, shp, 0), 0)[None] + 1e-3)) ** SHARP + 1e-3, 0)
         ws = wgt.sum(0); bl = (wgt[..., None] * np.nan_to_num(samp)).sum(0) / np.maximum(ws, 1e-6)[..., None]; med = np.where((ws > 0)[..., None], bl, med)
+    if DESH:   # chỗ nào màu không bóng sáng hơn hẳn mẫu gần (tần số thấp 0,3 m, quá 8–20 %) thì đó là bóng của xe đang chạy: lấy màu không bóng (mờ hơn vì từ khung xa hơn, nhựa đường ít chi tiết nên không thấy)
+        ok2 = np.isfinite(med[..., 0]) & np.isfinite(ref[..., 0]); lw = np.array([0.11, 0.59, 0.3], np.float32); bl = lambda a: cv2.GaussianBlur(np.where(ok2, a, 0).astype(np.float32), (0, 0), 7.5)
+        g = bl(ref @ lw) / np.maximum(bl(med @ lw), 1.0); wsh = np.where(ok2, np.clip((g - 1.08) / 0.12, 0, 1), 0)[..., None]; med = np.where(ok2[..., None], med * (1 - wsh) + np.nan_to_num(ref) * wsh, med)
     out[:, a0:a1] = np.clip(np.nan_to_num(med), 0, 255).astype(np.uint8); mask[:, a0:a1] = ((cnt >= 3) & (mad < 16)).astype(np.uint8) * 255
     madl.append(np.nanmedian(np.where(cnt >= 3, mad, np.nan)[int((-2 - L0) / RES):int((5 - L0) / RES)]))
     print(a0, 'MAD lòng đường', round(float(madl[-1]), 1), 'đủ mẫu', round(float((cnt >= 3).mean()), 2), 'nhất trí', round(float(mask[:, a0:a1].mean() / 255), 2), flush=True)
 if A_LIM < na: print('CAMH', CAMH, 'MAD tv', round(float(np.nanmedian(madl)), 2)); raise SystemExit
+if DESH and FK:   # răng cưa của bóng xe đang chạy (mỗi dải ~2 m lấy từ một thời điểm khác): ở chỗ mẫu gần và mẫu xa (lệch 1–2 s) khác độ sáng, làm phẳng độ sáng tần số thấp dọc tuyến (trung vị 4 m). Bóng đứng yên và vạch sơn không đổi
+    L = out @ np.array([0.11, 0.59, 0.3], np.float32); seen = out.any(2); mark = L > cv2.blur(L, (1, 41)) * 1.0 + 18; okp = (seen & ~mark).astype(np.float32)
+    lp = lambda a, w: cv2.resize(cv2.GaussianBlur(a * w, (0, 0), 8) / np.maximum(cv2.GaussianBlur(w, (0, 0), 8), 1e-3), None, fx=0.25, fy=0.25, interpolation=cv2.INTER_AREA)
+    Ln = lp(L, okp); Lf = lp(lumF, (lumF > 0).astype(np.float32)); hasf = cv2.resize((lumF > 0).astype(np.float32), None, fx=0.25, fy=0.25, interpolation=cv2.INTER_AREA) > 0.5
+    dyn = cv2.GaussianBlur(np.where(hasf, np.abs(Ln - Lf) / np.maximum(Ln, 1), 0), (0, 0), 6); wgt = np.maximum(np.clip((dyn - 0.04) / 0.08, 0, 1), CFG.get('mosaic_decomb', 0))   # mosaic_decomb = 1: làm phẳng ở mọi nơi (bóng của xe chạy ngay trước luôn nằm đúng tầm lấy màu nên mẫu gần và xa không khác nhau); bóng cột mảnh đứng yên cũng mờ đi
+    Ls = median_filter(Ln, size=(1, 25), mode='nearest'); g = 1 + wgt * (Ls / np.maximum(Ln, 1) - 1); g = cv2.resize(np.clip(g, 0.6, 1.7), (na, nl), interpolation=cv2.INTER_LINEAR)
+    out = np.clip(out * g[..., None], 0, 255).astype(np.uint8); print('làm phẳng bóng động: %.1f%% diện tích' % (100 * (wgt > 0.5).mean())); del L, Ln, Lf, g
+if CFG.get('mosaic_fill_m', 0):   # chỗ không khung nào thấy (xe trước che suốt, lớp phủ màn hình): lấy màu điểm gần nhất dọc tuyến trên cùng vệt ngang, trong tầm mosaic_fill_m
+    seen = out.any(2); idx = np.arange(na)[None].repeat(nl, 0); fwd = np.maximum.accumulate(np.where(seen, idx, -10 ** 9), 1); bwd = np.minimum.accumulate(np.where(seen, idx, 10 ** 9)[:, ::-1], 1)[:, ::-1]
+    src = np.where(idx - fwd <= bwd - idx, fwd, bwd); okf = ~seen & (np.abs(src - idx) <= CFG['mosaic_fill_m'] / RES); rr = np.nonzero(okf); out[rr] = out[rr[0], src[rr]]; mask[rr] = mask[rr[0], src[rr]]; print('lấp', int(okf.sum()), 'điểm không được thấy')
 # làm sạch mặt nạ: bỏ đốm lẻ, lấp lỗ nhỏ
 mk2 = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8)); mk2 = cv2.morphologyEx(mk2, cv2.MORPH_CLOSE, np.ones((21, 21), np.uint8)); mk2 = cv2.morphologyEx(mk2, cv2.MORPH_OPEN, np.ones((25, 25), np.uint8))
 np.save('work/seg/road_mask.npy', mk2); np.save('work/seg/road_gy.npy', np.stack([u, gy]))

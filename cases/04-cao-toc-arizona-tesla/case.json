@@ -59,5 +59,32 @@
  ],
  "k1_px": 0.0,
  "lane_w_m": 3.66,
- "focal_px": 1900
+ "focal_px": 1900,
+ "road_lat": [
+  -16.0,
+  16.0
+ ],
+ "mosaic_dist": [
+  21.0,
+  0.36,
+  3.0
+ ],
+ "mosaic_doff": [
+  0,
+  2,
+  4,
+  6,
+  8,
+  11,
+  14,
+  18,
+  22,
+  27,
+  33,
+  40
+ ],
+ "mosaic_first_k": 5,
+ "mosaic_deshadow": true,
+ "mosaic_fill_m": 120,
+ "mosaic_decomb": 0
 }

@@ -1,6 +1,7 @@
 """Xác định lòng đường theo từng trạm: mỗi 1 m dọc tuyến, xét cửa sổ 10 m, tính tỉ lệ "là mặt đường" theo từng dải ngang 0,25 m; lòng đường là khoảng liên tục
 quanh vị trí camera có tỉ lệ trên 45 %. Lỗ nhỏ giữa đường (mép bóng, xe che) không làm đứt khoảng. Ghi road.json, mặt nạ dải đường và vá các điểm không có mẫu."""
-import json, numpy as np, cv2
+import json, os, numpy as np, cv2
+CFG = json.load(open('case.json')) if os.path.exists('case.json') else {}
 from scipy.ndimage import gaussian_filter1d, median_filter
 J = json.load(open('viewer/road.json')); RES, L0, L1 = J['res'], J['l0'], J['l1']; mk = np.load('work/seg/road_mask.npy'); nl, na = mk.shape; lats = np.arange(L0, L1, RES)
 st = np.array(J['st']); lo = np.zeros(len(st)); hi = np.zeros(len(st)); B = max(1, int(0.24 / RES)); nb = nl // B; i0 = int(-L0 / RES) // B
@@ -11,6 +12,7 @@ for k, s0 in enumerate(st):
     lo[k] = L0 + a * B * RES; hi[k] = L0 + (b + 1) * B * RES
 # không cho hẹp hơn bề rộng điển hình quá 1 m (chỗ hẹp thường là xe đỗ lấn chứ không phải mép đường), làm mượt dài 12 m
 lo = np.minimum(median_filter(lo, 21, mode='nearest'), np.median(lo) + 1.0); hi = np.maximum(median_filter(hi, 21, mode='nearest'), np.median(hi) - 1.0); lo = gaussian_filter1d(lo, 12); hi = gaussian_filter1d(hi, 12)
+if CFG.get('road_band_fixed'): lo[:] = CFG['road_band_fixed'][0]; hi[:] = CFG['road_band_fixed'][1]   # ca 04: mặt cắt nhiều làn, chỗ nhập làn, lề đất phẳng; trải ảnh ghép trên cả dải thay vì tìm mép lòng đường
 print('lòng đường: trái', np.percentile(lo, [5, 50, 95]).round(1), 'phải', np.percentile(hi, [5, 50, 95]).round(1), 'rộng trung vị', np.median(hi - lo).round(1), 'm')
 J['lo'] = lo.round(2).tolist(); J['hi'] = hi.round(2).tolist(); json.dump(J, open('viewer/road.json', 'w'))
 arc = np.arange(na) * RES; LO = np.interp(arc, st, lo); HI = np.interp(arc, st, hi); band = (lats[:, None] >= LO[None]) & (lats[:, None] <= HI[None]); np.save('work/seg/road_band.npy', np.stack([st, lo, hi]))

@@ -85,6 +85,64 @@
  ],
  "mosaic_first_k": 5,
  "mosaic_deshadow": true,
- "mosaic_fill_m": 120,
- "mosaic_decomb": 0
+ "mosaic_fill_m": 700,
+ "mosaic_decomb": 0,
+ "median_lat": -30.0,
+ "lane_w": 3.66,
+ "vehicle_v_ms": [
+  10.0,
+  36.0
+ ],
+ "min_vehicle_kmh": 25,
+ "opposite_group": false,
+ "grass_edge": false,
+ "ground_rgb": [
+  0.62,
+  0.55,
+  0.49
+ ],
+ "free_lat": true,
+ "dup_size_ratio": 1.6,
+ "veh_curve": true,
+ "veh_lat_range": [
+  -16.0,
+  13.5
+ ],
+ "veh_min_n": 12,
+ "sky_grad": [
+  [
+   0,
+   0.715,
+   0.72,
+   0.7
+  ],
+  [
+   2.5,
+   0.715,
+   0.737,
+   0.74
+  ],
+  [
+   7,
+   0.635,
+   0.695,
+   0.754
+  ],
+  [
+   13,
+   0.575,
+   0.648,
+   0.73
+  ],
+  [
+   45,
+   0.4,
+   0.52,
+   0.7
+  ]
+ ],
+ "road_band_fixed": [
+  -15.8,
+  15.8
+ ]
 }

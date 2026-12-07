@@ -17,7 +17,7 @@ d0 = Tp[0] - Tp[40]; d0 /= np.linalg.norm(d0[[0, 2]]); d1 = Tp[-1] - Tp[-41]; d1
 Tp = np.vstack([Tp[0] + d0 * e[::-1, None], Tp, Tp[-1] + d1 * e[:, None]]); u = np.r_[-e[::-1], u, u[-1] + e]
 tg = np.gradient(Tp[:, [0, 2]], axis=0); tg /= np.linalg.norm(tg, axis=1, keepdims=True); nr = np.stack([-tg[:, 1], tg[:, 0]], 1); gy = Tp[:, 1] - CAMH; tree = cKDTree(Tp[:, [0, 2]])
 def to_road(X): _, k = tree.query(X[[0, 2]]); return u[k], float((X[[0, 2]] - Tp[k, [0, 2]]) @ nr[k]), gy[k]
-obs = {}; EVI = {}; EV_OUT = {}   # EVI: bằng chứng ảnh (khung, hộp, độ tin) cho tờ kiểm tay tools/vehicle_sheet.py
+KDT = 0.5; obs = {}; EVI = {}; EV_OUT = {}   # EVI: bằng chứng ảnh (khung, hộp, độ tin) cho tờ kiểm tay tools/vehicle_sheet.py
 for i, fr in enumerate(T):
     for d in fr['det']:
         if d['id'] < 0 or d['s'] < 0.3: continue
@@ -62,13 +62,22 @@ for tid, o in obs.items():
     # vết ngắn hoặc tốc độ phi lý (xe nhỏ ở xa, đo theo bề ngang hộp): dùng tốc độ điển hình trên cao tốc, neo vị trí vào trung vị các lần đo
     k_raw = float(k)   # tốc độ khớp được trước khi thay bằng giá trị điển hình: dùng cho cổng vật đứng yên
     if keep.sum() < 10 or abs(k) > VMAX + 2: k = -24.0 if opp else float(np.clip(k, VMIN, VMAX)); b = float(np.median(s[keep] - k * t[keep]))
-    if opp and lm > MED - 0.7: lm = LO[1]
+    if opp and lm > MED - 0.7 and not CFG.get('free_lat'): lm = LO[1]   # free_lat (ca 04): không có dải bê tông giữa gần xe, đáy hộp của xe ngược chiều chạm đường thật → giữ vị trí ngang đo được
     big_frac = np.mean([c_ in (5, 7) for c_ in cls]); kind = 'truck' if big_frac >= 0.4 or ((H > 2.6 or opp) and big_frac > 0) else 'car'   # đa số lần nhận dạng là xe tải/khách thì là xe tải
     lat_out = lm
     if CFG.get('clamp_lat') and not opp and not (MED + 0.9 <= lm <= HI - 0.9): lat_out = LS[ln]   # đo ngang lệch ra ngoài lòng đường (xe xa, cầu cạn nghiêng): đặt vào làn gần nhất, giữ số đo ở lat_meas
     out.append(dict(id=int(tid), kind=kind, dir='O' if opp else 'S', lane=ln, lat=round(lat_out, 2), lat_meas=round(lm, 2), rgb=[int(v) for v in rgb], t0=round(float(t[keep].min()), 2), t1=round(float(t[keep].max()), 2), v=round(float(k), 2), b=round(float(b), 2), n=int(keep.sum()), h=round(H, 2),
                     zmin=round(float(o[keep, 4].min()), 1), zmax=round(float(o[keep, 4].max()), 1), smax=round(float(max(a[4] for a in obs[tid])), 3), k_raw=round(k_raw, 2)))
     EV_OUT[int(tid)] = EVI[tid]
+    if CFG.get('veh_curve') and not opp and keep.sum() >= 24:   # xe tăng giảm tốc, đổi làn (ca 04: cả dòng xe tăng tốc sau chỗ nhập làn): đường thẳng lệch tới hàng chục mét giữa vết → khớp đường cong trơn theo nút 0,5 s
+        tk = np.arange(t[keep].min(), t[keep].max() + KDT, KDT); sig = np.maximum(0.4, zk ** 2 / (C['fy'] * CAMH) * 1.5); w0 = 1 / sig ** 2; uu_ = (t[keep] - tk[0]) / KDT; i0 = np.clip(np.floor(uu_).astype(int), 0, len(tk) - 2); fr_ = uu_ - i0
+        Aw = np.zeros((keep.sum(), len(tk))); Aw[np.arange(keep.sum()), i0] = 1 - fr_; Aw[np.arange(keep.sum()), i0 + 1] = fr_; D2 = np.diff(np.eye(len(tk)), 2, axis=0)
+        def smooth(y, lam):
+            w = w0.copy()
+            for _ in range(4): x = np.linalg.solve(Aw.T @ (Aw * w[:, None]) + lam * D2.T @ D2 + 1e-6 * np.eye(len(tk)), Aw.T @ (w * y)); r_ = np.abs(Aw @ x - y) / sig; w = w0 / np.maximum(1, r_ / 2.0)
+            return x
+        ss = smooth(s[keep], 30.0); ls = smooth(lat[keep], 200.0); vk = np.diff(ss) / KDT
+        if len(tk) >= 4 and vk.min() > 2.0 and vk.max() < VMAX + 12: out[-1].update(kt0=round(float(tk[0]), 2), kdt=KDT, ss=[round(float(v_), 2) for v_ in ss], ls=[round(float(v_), 2) for v_ in ls], lat=round(float(np.median(ls)), 2))
 # Xe chiều ngược lại: bị dải bê tông che gần hết, máy nhận dạng chỉ thấy phần trên trong vài khung với độ tin thấp nên không bám vết được.
 # Gom lại bằng tay: mọi lần nhận dạng (kể cả chưa có mã vết) nằm phía sau dải phân cách, nối các lần ở khung liền nhau có vị trí khớp chuyển động ngược chiều.
 OD = []
@@ -110,6 +119,8 @@ for g in groups:
 # cổng hợp lý: vết cùng chiều chạy dưới 40 km/h trên cao tốc gần như chắc là vật đứng yên bị nhận nhầm (giá long môn, biển báo trên cao);
 # vết ngược chiều có mã mà tốc độ khớp được dưới 30 km/h là khớp hỏng (xe bị dải phân cách che), để nhóm gom tay bên dưới đảm nhận
 bad = [r for r in out if r['id'] < 10000 and ((r['dir'] == 'S' and r['v'] * 3.6 < VS_MIN_KMH) or (r['dir'] == 'O' and abs(r['v']) * 3.6 < 30))]
+VLR = CFG.get('veh_lat_range')   # ca 04: chỉ phát lại xe trên phần đường đã dựng mặt (dải ảnh ghép), cùng chiều, tốc độ khớp được nằm trong khoảng hợp lý và đủ veh_min_n lần nhận dạng. Bên trái sau hộ lan là đường khác (xe chạy ngang, ngược chiều), không dựng mặt đường nên không đặt xe lên đó
+if VLR: bad += [r for r in out if r not in bad and (r['dir'] == 'O' or not VLR[0] <= r['lat'] <= VLR[1] or not VMIN - 2 <= r['k_raw'] <= VMAX + 2 or r['n'] < CFG.get('veh_min_n', 6))]
 if bad: print('bỏ vết phi lý:', ', '.join(f"{r['id']} ({r['dir']}, {r['v'] * 3.6:.0f} km/h)" for r in bad))
 out = [r for r in out if r not in bad]
 # bỏ vết chiều ngược trùng với nhóm vừa gom (vết có mã nhưng cùng thời điểm)
@@ -122,6 +133,7 @@ MIN_N, MIN_S = int(os.environ.get('VEH_MIN_N', 6)), float(os.environ.get('VEH_MI
 MIN_H = int(os.environ.get('VEH_MIN_H', 10))   # (1b) hộp cao nhất phải ≥ 10 điểm ảnh: nhỏ hơn thì mắt người cũng không xác nhận được là xe
 weak = [r for r in out if len(EV_OUT.get(r['id'], [])) < MIN_N or r.get('smax', 0) < MIN_S or max((b_[3] - b_[1] for _, b_, _ in EV_OUT.get(r['id'], [])), default=0) < MIN_H]
 # (2) trùng: hai "xe" cùng chiếm một chỗ trên ảnh ở cùng khung (một xe bị tách thành vết bám và nhóm gom tay, hoặc hộp gộp hai xe) → giữ xe có bằng chứng mạnh hơn
+DSR = CFG.get('dup_size_ratio')   # đường đông, nhiều xe nối đuôi cùng làn (ca 04): hai hộp thẳng hàng nhưng cỡ khác hẳn là hai xe, xe gần và xe xa; chỉ coi là trùng khi bề ngang hộp lệch dưới DSR lần
 def ev_map(r): return {i_: b_ for i_, b_, _ in EV_OUT.get(r['id'], [])}
 def box_iou(a, b): ix = max(0, min(a[2], b[2]) - max(a[0], b[0])); iy = max(0, min(a[3], b[3]) - max(a[1], b[1])); I = ix * iy; return I / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - I + 1e-9)
 cand = sorted([r for r in out if r not in weak], key=lambda r: -len(EV_OUT.get(r['id'], [])) * r.get('smax', 0)); dup = []; kept_ = []
@@ -129,7 +141,7 @@ for r in cand:
     m = ev_map(r)
     for q in kept_:
         mq = ev_map(q); sh = [f_ for f_ in m if f_ in mq]
-        if sh and np.mean([box_iou(m[f_], mq[f_]) > 0.2 or (abs((m[f_][0] + m[f_][2]) / 2 - (mq[f_][0] + mq[f_][2]) / 2) < 0.5 * (m[f_][2] - m[f_][0])) for f_ in sh]) > 0.5: dup.append((r, q['id'])); break
+        if sh and np.mean([box_iou(m[f_], mq[f_]) > 0.2 or (abs((m[f_][0] + m[f_][2]) / 2 - (mq[f_][0] + mq[f_][2]) / 2) < 0.5 * (m[f_][2] - m[f_][0]) and (not DSR or 1 / DSR < (m[f_][2] - m[f_][0]) / max(mq[f_][2] - mq[f_][0], 1) < DSR)) for f_ in sh]) > 0.5: dup.append((r, q['id'])); break
     else: kept_.append(r)
 for r, qid in dup:   # bản trùng nhận ra xe tải thì bản giữ lại cũng là xe tải (xe tải ngược chiều thường bị nhóm gom tay coi là xe con khi chỉ thấy nóc; xe tải cùng chiều có vết đứt)
     q = next(x for x in kept_ if x['id'] == qid)

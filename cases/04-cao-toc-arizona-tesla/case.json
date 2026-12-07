@@ -1,0 +1,60 @@
+{
+ "name": "Xa lộ Loop 202, Arizona",
+ "place": "Arizona, Hoa Kỳ",
+ "direction": "Hướng Tây (202 West)",
+ "fps": 12,
+ "video": {
+  "nguon": "@flightmediic trên X, bản ghi màn hình Tesla FSD v14.3 Lite, 29,8 giây, 36 khung/giây; lấy mỗi khung thứ ba",
+  "ghi_chu": "Khung hình có chữ đè của giao diện Tesla (tốc độ, biển hạn chế, vệt đường đi màu lam) và hai nhãn nguồn; đều bị che khi dựng."
+ },
+ "dash_detect": false,
+ "mask_rects": [
+  [
+   0,
+   0,
+   290,
+   425
+  ],
+  [
+   1480,
+   0,
+   1600,
+   55
+  ],
+  [
+   55,
+   780,
+   430,
+   885
+  ],
+  [
+   1090,
+   780,
+   1480,
+   885
+  ]
+ ],
+ "mask_overlay_blue": true,
+ "mask_border": [
+  36,
+  0,
+  36,
+  24
+ ],
+ "forest": false,
+ "exposure_hp_s": 8,
+ "persist_detect": false,
+ "speed_box": [
+  38,
+  68,
+  250,
+  200
+ ],
+ "speed_unit": "mph",
+ "scale_from": "speed",
+ "up_mode": "ground",
+ "v_kmh": [
+  50,
+  110
+ ]
+}

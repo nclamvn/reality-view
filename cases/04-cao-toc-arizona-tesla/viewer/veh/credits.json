@@ -1,0 +1,82 @@
+[
+ {
+  "file": "veh/hatch.wasm",
+  "title": "City Compact '95 - Low poly model",
+  "author": "DanielZhabotinsky",
+  "license": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/122a22d210234596ad23623588d0d166",
+  "via": "Objaverse (allenai/objaverse)"
+ },
+ {
+  "file": "veh/bus.wasm",
+  "title": "Generic Town Bus",
+  "author": "own.guest",
+  "license": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/14fe03d792914d51b6c6250b393c44fd",
+  "via": "Objaverse (allenai/objaverse)"
+ },
+ {
+  "file": "veh/suv.wasm",
+  "title": "Generic SUV - Low poly model",
+  "author": "DanielZhabotinsky",
+  "license": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/2866efdfa943484391ef8313768e074d",
+  "via": "Objaverse (allenai/objaverse)"
+ },
+ {
+  "file": "veh/boxtruck.wasm",
+  "title": "Light Commercial Truck '07- Low poly model",
+  "author": "DanielZhabotinsky",
+  "license": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/3be03b6a43aa41898c9ca806b8787052",
+  "via": "Objaverse (allenai/objaverse)"
+ },
+ {
+  "file": "veh/pickup.wasm",
+  "title": "Hilux-like pick-up truck",
+  "author": "matisosanimation",
+  "license": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/501c2fa5bd1a4ecd822365fa7daa8019",
+  "via": "Objaverse (allenai/objaverse)"
+ },
+ {
+  "file": "veh/suv2.wasm",
+  "title": "2015 Hyundai Tucson",
+  "author": "razor24",
+  "license": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/7674a3bd168a451daf73fc0a33d39589",
+  "via": "Objaverse (allenai/objaverse)"
+ },
+ {
+  "file": "veh/sedan.wasm",
+  "title": "Generic sedan 2010 - Low poly model",
+  "author": "DanielZhabotinsky",
+  "license": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/7fd6e15785fa4aa9bfd6e31eb7c97ba6",
+  "via": "Objaverse (allenai/objaverse)"
+ },
+ {
+  "file": "veh/sedan2.wasm",
+  "title": "Mazda 3 Sedan  (.fbx)",
+  "author": "Bandit.545",
+  "license": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/87208c2766804afea1466d9253d8a2f3",
+  "via": "Objaverse (allenai/objaverse)"
+ },
+ {
+  "file": "veh/pickup2.wasm",
+  "title": "2019 Ford Ranger Raptor CIVIL (Cities Skylines)",
+  "author": "TSB3DMODELS",
+  "license": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/c2d4113e6acd401cb1999f81bb318325",
+  "via": "Objaverse (allenai/objaverse)"
+ },
+ {
+  "file": "veh/boxtruck2.wasm",
+  "title": "Light Box Truck - Low poly model",
+  "author": "DanielZhabotinsky",
+  "license": "CC BY 4.0",
+  "source": "https://sketchfab.com/3d-models/cbc508a5ad424d79b2f2c8a3de7e1cd3",
+  "via": "Objaverse (allenai/objaverse)"
+ }
+]

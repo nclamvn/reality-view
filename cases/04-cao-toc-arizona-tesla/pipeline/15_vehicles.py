@@ -75,6 +75,8 @@ for tid, o in obs.items():
     out.append(dict(id=int(tid), kind=kind, dir='O' if opp else 'S', lane=ln, lat=round(lat_out, 2), lat_meas=round(lm, 2), rgb=[int(v) for v in rgb], t0=round(float(t[keep].min()), 2), t1=round(float(t[keep].max()), 2), v=round(float(k), 2), b=round(float(b), 2), n=int(keep.sum()), h=round(H, 2),
                     zmin=round(float(o[keep, 4].min()), 1), zmax=round(float(o[keep, 4].max()), 1), smax=round(float(max(a[4] for a in obs[tid])), 3), k_raw=round(k_raw, 2)))
     EV_OUT[int(tid)] = EVI[tid]
+    if CFG.get('veh_curve'):   # trang xem cho xe chạy tiếp trước và sau quãng nhận dạng. Chỉ đáng tin khi xe vào hoặc ra khỏi khung ở gần (vượt lên từ bên cạnh, bị mình vượt): 6 s. Xe hiện ra hay mất hút ở xa (quá nhỏ, bị che) thì chỉ 0,5 s, kẻo ngoại suy đặt nó đè lên xe mình
+        zo = o[keep, 4][np.argsort(t[keep])]; out[-1].update(pre=6.0 if np.median(zo[:5]) < 25 else 0.5, post=6.0 if np.median(zo[-5:]) < 25 else 0.5)
     if CFG.get('veh_curve') and not opp and keep.sum() >= 24:   # xe tăng giảm tốc, đổi làn (ca 04: cả dòng xe tăng tốc sau chỗ nhập làn): đường thẳng lệch tới hàng chục mét giữa vết → khớp đường cong trơn theo nút 0,5 s
         tk = np.arange(t[keep].min(), t[keep].max() + KDT, KDT); sig = np.maximum(0.4, zk ** 2 / (C['fy'] * CAMH) * 1.5); w0 = 1 / sig ** 2; uu_ = (t[keep] - tk[0]) / KDT; i0 = np.clip(np.floor(uu_).astype(int), 0, len(tk) - 2); fr_ = uu_ - i0
         Aw = np.zeros((keep.sum(), len(tk))); Aw[np.arange(keep.sum()), i0] = 1 - fr_; Aw[np.arange(keep.sum()), i0 + 1] = fr_; D2 = np.diff(np.eye(len(tk)), 2, axis=0)
@@ -187,4 +189,11 @@ out.sort(key=lambda r: r['t0']); json.dump(dict(fps=FPS, tracks=out), open('view
 json.dump({str(r['id']): EV_OUT.get(r['id'], []) for r in out}, open('work/seg/vehicle_evidence.json', 'w'))   # cho tools/vehicle_sheet.py
 ego_v = np.median(np.diff(cum)) * FPS
 print('vết hợp lệ', len(out), '| tốc độ xe mình tv', round(ego_v * 3.6), 'km/h')
+def s_at(r, tt):   # vị trí dọc tuyến của vết r tại giây tt (cùng công thức với trang xem)
+    if 'ss' not in r: return r['b'] + r['v'] * tt
+    n_ = len(r['ss']) - 1; u_ = (tt - r['kt0']) / r['kdt']; i_ = int(min(max(u_, 0), n_ - 1)); return r['ss'][i_] + (r['ss'][i_ + 1] - r['ss'][i_]) * (u_ - i_)
+if CFG.get('veh_curve'):   # một xe bị đổi mã vết giữa chừng (vết này dứt, vết kia bắt đầu trong vòng 1,5 s ở cùng chỗ): không cho vết cũ chạy tiếp, kẻo thành hai xe
+    for r in out:
+        for q in out:
+            if q is not r and 0 <= q['t0'] - r['t1'] <= 1.5 and abs(s_at(r, r['t1']) + r['v'] * (q['t0'] - r['t1']) - s_at(q, q['t0'])) < 8 and abs(r['lat'] - q['lat']) < 1.8: g_ = (q['t0'] - r['t1']) / 2; r['post'] = min(r.get('post', 6), g_); q['pre'] = min(q.get('pre', 6), g_); print('nối vết', r['id'], '→', q['id'])
 for r in out: print(r['id'], r['kind'], r['dir'], 'làn', r['lane'], 'lat', r['lat'], r.get('frames', ''), 'v', round(r['v'] * 3.6), 'km/h', 't', r['t0'], '→', r['t1'], 'n', r['n'], 'z', r['zmin'], '→', r['zmax'], 'cao', r['h'], 'màu', r['rgb'])

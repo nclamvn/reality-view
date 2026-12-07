@@ -71,20 +71,24 @@
  ],
  "mosaic_doff": [
   0,
-  2,
-  4,
+  1.5,
+  3,
+  4.5,
   6,
-  8,
-  11,
-  14,
-  18,
+  7.5,
+  9,
+  10.5,
+  12,
+  13.5,
+  16,
+  19,
   22,
-  27,
-  33,
-  40
+  26,
+  31,
+  37
  ],
- "mosaic_first_k": 5,
- "mosaic_deshadow": true,
+ "mosaic_first_k": 0,
+ "mosaic_deshadow": false,
  "mosaic_fill_m": 700,
  "mosaic_decomb": 0,
  "median_lat": -30.0,
@@ -149,5 +153,28 @@
  "ego_paint": "white",
  "semi_min_h": 3.5,
  "lat_edge": true,
- "veh_rear_ref": true
+ "veh_rear_ref": true,
+ "mosaic_fill_lat_m": 0,
+ "unsup_range": [
+  60,
+  8
+ ],
+ "splat_sky": [
+  3.0,
+  0.5,
+  0.14
+ ],
+ "unsup_frac": 0.55,
+ "splat_big": [
+  1.0,
+  0.03
+ ],
+ "sky_pano": false,
+ "splat_needle": [
+  10,
+  0.5
+ ],
+ "mosaic_feather": [
+  12.0
+ ]
 }

@@ -18,13 +18,14 @@ k4 = (y < -3.0) | (d > 220)
 k2 = (smax > 1.5 + 0.25 * d) & (smax / np.maximum(smid, 1e-4) > 8) & (d < 30)
 k9 = np.zeros(n, bool)
 Cc = A['cam']; Fr = A['frames']; Pc = np.array([q['p'] for q in Fr]); Fw = np.array([q['fwd'] for q in Fr]); Up = np.array([q['up'] for q in Fr]); Rt = np.cross(Fw, Up)
-c2 = np.where((y > -0.5) & (y < 4.0) & (d < 30) & ~(k1 | k3))[0]; P2 = P[c2]; nv = np.zeros(len(c2), np.int16); nm = np.zeros(len(c2), np.int16)
+CFG = json.load(open('case.json')) if os.path.exists('case.json') else {}; UR = CFG.get('unsup_range', [30, 4.0])   # tầm xét splat không được giám sát: cách tuyến dưới UR[0] m, cao dưới UR[1] m (ca 04: xe tải dài che cả một phía hàng chục giây, vệt bóng ma nằm xa và cao hơn)
+c2 = np.where((y > -0.5) & (y < UR[1]) & (d < UR[0]) & ~(k1 | k3))[0]; P2 = P[c2]; nv = np.zeros(len(c2), np.int16); nm = np.zeros(len(c2), np.int16)
 for i, q in enumerate(Fr):
-    mk = cv2.dilate(255 - cv2.imread('work/dataset/masks/' + q['name'][:-4] + '.png', 0), np.ones((7, 7), np.uint8)); W3 = P2 - Pc[i]; z = W3 @ Fw[i]; ix_ = np.where((z > 2.0) & (z < 40))[0]
+    mk = cv2.dilate(255 - cv2.imread('work/dataset/masks/' + q['name'][:-4] + '.png', 0), np.ones((7, 7), np.uint8)); W3 = P2 - Pc[i]; z = W3 @ Fw[i]; ix_ = np.where((z > 2.0) & (z < max(40, UR[0] * 1.5)))[0]
     if not len(ix_): continue
     zz = z[ix_]; px = Cc['fx'] * (W3[ix_] @ Rt[i]) / zz + Cc['cx']; py = -Cc['fy'] * (W3[ix_] @ Up[i]) / zz + Cc['cy']; ok = (px > 1) & (px < Cc['w'] - 2) & (py > 1) & (py < Cc['h'] - 2); ix_ = ix_[ok]
     nv[ix_] += 1; nm[ix_] += mk[py[ok].astype(int), px[ok].astype(int)] > 127
-un = (nm >= 2) & (nm >= float(os.environ.get('UNSUP', 0.4)) * np.maximum(nv, 1)); k9[c2[un]] = True
+un = (nm >= 2) & (nm >= float(os.environ.get('UNSUP', CFG.get('unsup_frac', 0.4))) * np.maximum(nv, 1)); k9[c2[un]] = True
 # dải phân cách và mặt đường do lưới three.js đảm nhiệm (khối bê tông dựng theo số đo, dán ảnh nướng từ video; mặt nhựa sắc nét):
 # bỏ splat nằm trong khối dải phân cách, splat sát mặt nhựa (mờ, lem), và splat màu cỏ chồm ra trên mặt nhựa từ mép đường
 RJ = json.load(open('viewer/road.json')); st_ = np.array(RJ['st']); tg2 = np.gradient(Tp[:, [0, 2]], axis=0); tg2 /= np.linalg.norm(tg2, axis=1, keepdims=True) + 1e-9; nr2 = np.stack([-tg2[:, 1], tg2[:, 0]], 1)
@@ -36,7 +37,16 @@ kG = (lat2 > LOb) & (lat2 < HIb + 0.3) & (y < 2.5) & greenish & (d < 60)
 kE = (lat2 > HIb - 0.3) & (lat2 < HIb + 1.2) & (y < 0.8) & (sc.max(1) > 0.35) & (d < 60)          # vệt lớn ở mép cỏ/nhựa
 if (json.load(open('case.json')) if os.path.exists('case.json') else {}).get('road_band_fixed'): kB[:] = False; kG[:] = False; kE[:] = False   # ca 04: không có dải bê tông giữa và mép cỏ; chỉ bỏ splat sát mặt đường trong dải đã trải ảnh ghép
 print('dải phân cách', int(kB.sum()), '| sát mặt nhựa', int(kR.sum()), '| cỏ chồm lên nhựa', int(kG.sum()), '| vệt lớn mép đường', int(kE.sum()))
-kill = k1 | k2 | k3 | k4 | k9 | kB | kR | kG | kE
+# (9b) mảnh trời: splat sáng, ít bão hoà (màu trời) lơ lửng trên cao. Trời ở xa vô cực, xe chỉ chạy thẳng nên bộ huấn luyện đặt nó ở độ sâu tuỳ ý ngay trên đường;
+# nhìn từ camera ảo (lùi sau, cao hơn) thành vệt loang trên nền trời. Trời đã có toàn cảnh riêng (10b) nên bỏ. case.json splat_sky: [cao tối thiểu m, độ sáng tối thiểu, bão hoà tối đa]
+kS = np.zeros(n, bool); SK = CFG.get('splat_sky')
+if SK: lum_ = 0.3 * rr + 0.59 * gg + 0.11 * bb; sat_ = np.maximum(np.maximum(rr, gg), bb) - np.minimum(np.minimum(rr, gg), bb); kS = (y > SK[0]) & (lum_ > SK[1]) & (sat_ < SK[2]); print('mảnh trời', int(kS.sum()))
+BG = CFG.get('splat_big')   # (9c) đốm lớn: cỡ lớn nhất vượt BG[0] + BG[1] × khoảng cách tới tuyến (m). Vật thật quanh đường (cột, biển, hộ lan, bụi cây) dựng từ splat nhỏ; đốm vài mét là nền xa bị kéo về gần
+kBig = (smax > BG[0] + BG[1] * d) if BG else np.zeros(n, bool)
+ND = CFG.get('splat_needle')   # (9d) gai: dài gấp ND[0] lần cỡ giữa và dài hơn ND[1] m, ở mọi khoảng cách (luật gai cũ chỉ xét trong 30 m)
+if ND: kBig |= (smax / np.maximum(smid, 1e-4) > ND[0]) & (smax > ND[1])
+if BG: print('đốm lớn và gai', int(kBig.sum()))
+kill = k1 | k2 | k3 | k4 | k9 | kB | kR | kG | kE | kS | kBig
 # (10) splat lơ lửng cô lập: trong bán kính r (nới theo khoảng cách tới tuyến, vì splat xa thưa hơn) có ít hơn FLOAT_N splat còn giữ khác, và nằm trên mặt đất.
 # Bề mặt thật (tán cây, mặt đường, vách) luôn dày đặc; một splat đứng một mình giữa không trung là bóng ma do sai khớp hoặc vật chuyển động.
 FN = int(os.environ.get('FLOAT_N', 0)); kF = np.zeros(n, bool)   # mặc định tắt: với FLOAT_N=4, cây gần mất mảng lớn (PSNR vùng cây trên khung giữ lại 11,8 → 7,4 dB, xem EXPERIMENTS)

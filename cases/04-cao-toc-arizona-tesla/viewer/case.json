@@ -197,5 +197,31 @@
   "far_sky_sat": 0.4,
   "far_unsup": 0.88
  },
- "br": 1300
+ "br": 1300,
+ "road_clean": [
+  [
+   5,
+   270,
+   -1.9,
+   1.9
+  ],
+  [
+   222,
+   322,
+   -8.2,
+   -2.3
+  ]
+ ],
+ "path_smooth": 0.25,
+ "sun_rel": [
+  90,
+  38
+ ],
+ "sun_shadow": 0.5,
+ "road_near_tint": [
+  0.88,
+  0.95,
+  1.05
+ ],
+ "ground_tex": true
 }

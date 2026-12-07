@@ -12,9 +12,9 @@
 | Lớp phủ trên hình | không | taplo, logo | chữ số tốc độ, biển 65, vệt đường dẫn màu lam, hai nhãn góc dưới |
 | Tỉ lệ mét | khớp OpenStreetMap | khớp OpenStreetMap | tốc độ in trên màn hình |
 | Tư thế camera | SfM (COLMAP) | SfM, tiêu cự chốt | đo đường từ màn hình + hình học cực tuyến, rồi chỉnh bó |
-| Xe thật phát lại | 12 | 21 | 36 (một xe đầu kéo đặt theo số đo tay) |
+| Xe thật phát lại | 12 | 21 | 32 (36 vết, bốn cặp gộp; một xe đầu kéo đặt theo số đo tay) |
 
-## Kết quả (bản 1)
+## Kết quả (bản 1 và 1.1)
 
 Đo trên 6 khung **không có trong dữ liệu học** (khung 30, 90, …, 330), ở đúng tư thế camera thật, bỏ vùng có xe và lớp phủ màn hình.
 
@@ -23,7 +23,8 @@
 | Ca 02 (tham chiếu) | 22,11 | 0,798 | | 0,375 |
 | Ca 03 | 20,63 | 0,727 | 0,691 | 0,382 |
 | Ca 04, lượt huấn luyện A một mình | 22,20 | 0,861 | 0,437 | 0,480 |
-| **Ca 04 bản 1** (ghép lượt A và lượt B) | **23,37** | **0,873** | **0,627** | **0,455** |
+| Ca 04 bản 1 (ghép lượt A và lượt B) | 23,37 | 0,873 | 0,627 | 0,455 |
+| **Ca 04 bản 1.1** (mặt đường làm sạch, vạch sơn vẽ lại) | **23,47** | **0,875** | **0,603** | **0,419** |
 
 Theo vùng (bản 1): trời 30,1 dB, mặt đường 22,6 dB, công trình hai bên 21,2 dB, cây bụi 23,1 dB.
 
@@ -35,6 +36,37 @@ Con số chung cao một phần vì trời quang và mặt đường chiếm ph�
 2. **Ống kính hẹp.** Camera chỉ nhìn ±22° quanh hướng đi, nên thứ nằm hai bên chỉ được thấy từ rất xa. Camera ảo lùi sau và cao hơn nhìn rộng hơn camera thật; phần ngoài đó không có dữ liệu, trang xem vẽ nền đất và trời theo số đo.
 
 Bản 2 dự kiến (sửa ảnh góc mới bằng mô hình khuếch tán Difix3D+ rồi huấn luyện lại) **chưa chạy**, xem cuối trang.
+
+## Bản 1.1: liền mạch và chân thật hơn
+
+Vòng này không huấn luyện lại splat. Nó sửa những chỗ hình đổi đột ngột khi xem chế độ Tự lái và những chỗ trông giả.
+
+**Đo độ liền mạch** (`tools/continuity.js` + `tools/continuity.py`, `make smooth V=<tên>`). Đi hết tuyến từ giây 3 tới 25,8 theo bước 1/8 giây, đọc thẳng khung vẽ sau mỗi bước, so từng cặp ảnh liền nhau theo ô 10×10 điểm ảnh. Một bước bị tính là giật khi một nhóm ô đổi vọt so với trung vị của chính nó trong ±6 bước và so với cả hai bước kề. Xe vượt sát qua làm hình đổi nhiều nhưng đều, nên không bị tính.
+
+| | Điểm giật trung bình | p95 | Bước nặng nhất |
+|---|---|---|---|
+| Bản 1 | 50,2 | 141 | 2081 |
+| Bản 1.1 | 21,1 | 119 | 207 |
+
+Bước nặng nhất của bản 1 là một vạch ngang màu lam xám chắn cả mặt đường ở mét 390–407: các khung nguồn đoạn đó lệch cân trắng, ảnh ghép giữ nguyên độ lệch, xe chạy qua thì cả mặt đường đổi màu trong nửa giây. Những bước còn lại của bản 1.1 chủ yếu là vạch đứt lướt qua giữa hai bước 1,9 m (lấy mẫu thưa, không phải giật thật) và xe vượt từ mép khung vào.
+
+![Trước và sau ở cùng bước: trên là mét 409, dưới là lúc bán tải đỏ vượt lên](../../docs/img/arizona_truoc_sau.jpg)
+
+Những gì đã sửa:
+- **Mặt đường** (`07_road_paint.py`, chạy sau bước 16). Cân màu theo từng dải 1 m × 1 m so với trung vị trượt ±40 m, chỉ nhân bù chỗ lệch quá 4 %. Khử vệt bóng xe di động ở hai ô chỉ định tay (`road_clean`). Dò vạch sơn, nối thành 10 vạch theo tuyến, phân loại liền hay đứt, tìm tâm từng đoạn đứt (3,05 m); xoá vạch nhoè khỏi ảnh ghép và ghi `paint.json` để shader vẽ lại vạch có mép sắc ở mọi khoảng cách. Vết sáng nhạt hơn sơn (mép vệt bóng) bị loại.
+- **Đường đi của camera** làm mượt Gauss 0,25 s (`path_smooth`). Rung dọc tuyến đo được trước đó là 2,8 cm mỗi khung, đủ thấy khi camera ảo bám theo. Chế độ đo vẫn dùng tư thế gốc.
+- **Xe giao thông**. Nội suy bậc ba qua các nút 0,5 s nên tốc độ không còn gãy mỗi nửa giây. Mũi xe quay theo vectơ vận tốc khi chuyển làn, không trượt ngang. Xe hiện và ẩn dần (0,8 s, xe đầu kéo 1,6 s) ở cả năm biên: đầu và cuối khoảng thời gian có mặt, mép tầm nhìn 240 m, đầu và cuối tuyến, vùng chồng lên xe mình. Bản 1 bật tắt tức thì. Bốn cặp vết bị đổi mã giữa chừng được gộp thành một xe liền mạch, cùng mẫu và màu (36 vết còn 32 xe).
+- **Nạp trước**. Mọi mẫu xe, shader và ảnh mặt đường được nạp và đẩy lên GPU dưới màn chờ, nên không còn khựng lúc một xe lần đầu vào khung hình.
+- **Vòng lặp Tự lái**. Hết tuyến thì phủ sương 0,7 s qua chỗ nối thay cho nhảy cảnh.
+
+Chân thật hơn:
+- **Bóng nắng có hướng**. Video quay chiều muộn, nắng thấp từ bên phải: hướng đặt là 90° bên phải hướng đi, cao 38° (`sun_rel`). Mọi xe, kể cả xe mình, đổ bóng dài sang trái với độ dài bằng chiều cao xe × cot(độ cao mặt trời). Đèn chiếu sáng xe và quầng nắng hậu kỳ theo cùng hướng.
+- **Mặt nhựa**. Hạt nhựa ba tầng tắt dần theo cỡ điểm ảnh trên mặt đường nên phần xa không nhấp nháy. Phần nhìn chếch xuống tối và lạnh hơn phần nhìn sát mặt đường, theo đo màu các hàng ảnh của video (`road_near_tint`).
+- **Nền đất ngoài đường** có vân sáng tối và đám bụi thấp (`ground_tex`), nhạt dần về màu chân trời ở xa. Đây là phần dựng bù, không phải số đo.
+
+Trên khung giữ lại: LPIPS 0,455 → 0,419, PSNR 23,37 → 23,47 dB (mặt đường 22,6 → 22,8 dB), khớp cạnh 0,627 → 0,603. Khớp cạnh giảm vì vạch sơn vẽ lại hẹp và sắc hơn vạch trong video, lệch vài cm thì mất điểm cạnh.
+
+Chưa sửa được: cây và biển báo nổi lơ lửng ở hai bên (splat thưa ngoài ống kính hẹp), mẫu xe đầu kéo vẫn là khối dựng tay.
 
 ## Những gì video này buộc phải làm khác
 
@@ -58,7 +90,7 @@ Bản 2 dự kiến (sửa ảnh góc mới bằng mô hình khuếch tán Difix
 - Cả dòng xe tăng tốc sau chỗ nhập làn, nên mỗi vết khớp bằng đường cong trơn theo nút 0,5 s thay cho đường thẳng (`veh_curve`); đường thẳng lệch tới hàng chục mét ở giữa vết.
 - Đáy hộp nhận dạng là đuôi xe, nên tâm mẫu xe lùi ra xa nửa chiều dài (`veh_rear_ref`). Vị trí ngang lấy theo mép ngoài của đuôi xe (`lat_edge`).
 - Đường đông, xe nối đuôi cùng làn: hai hộp thẳng hàng nhưng cỡ khác hẳn là hai xe (`dup_size_ratio`). Trước khi sửa, xe chạy ngay trước bị coi là bản trùng của một xe ở xa.
-- Chỉ phát lại xe trên phần đường đã dựng mặt, cùng chiều, tốc độ khớp được hợp lý, đủ 12 lần nhận dạng: 36 xe. Xe ngược chiều và xe trên đường bên kia hộ lan (khoảng 50 vết) bỏ.
+- Chỉ phát lại xe trên phần đường đã dựng mặt, cùng chiều, tốc độ khớp được hợp lý, đủ 12 lần nhận dạng: 36 vết, gộp các cặp bị đổi mã giữa chừng còn 32 xe. Xe ngược chiều và xe trên đường bên kia hộ lan (khoảng 50 vết) bỏ.
 - **Xe đầu kéo chạy kèm bên phải 15 giây**: đuôi rơ-moóc nằm ngoài khung nên đáy hộp không cho biết xe ở đâu. Quỹ đạo của riêng xe này đặt theo số đo tay trên 8 khung (`vehicles_review.json`, mục `sua`), mẫu xe dựng bằng khối dài 21,6 m. Sai số ước lượng ±3 m dọc tuyến.
 
 **Trời và splat**

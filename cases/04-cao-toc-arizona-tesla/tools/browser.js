@@ -1,6 +1,6 @@
 // Mở trình duyệt không màn hình (WebGL qua SwiftShader) với máy chủ cục bộ. Dùng chung cho shoot/smoke/measure.
 const { chromium } = require('playwright'); const { start } = require('./serve');
-async function open({ port = 8767, width = 1280, height = 720, scale = 1, query = '', log = false } = {}) {
+async function open({ port = +(process.env.PORT || 8767), width = 1280, height = 720, scale = 1, query = '', log = false } = {}) {
   const srv = await start(port);
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });

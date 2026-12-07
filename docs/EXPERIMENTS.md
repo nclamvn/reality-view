@@ -187,9 +187,14 @@ Khung giữ lại 30, 90, …, 330.
 |---|---|---|---|---|---|
 | v1 | 22,20 | 0,861 | 0,437 | 0,480 | lượt A một mình (SfM + điểm mặt đường); cảnh hai bên mất ở nửa sau tuyến |
 | v2 | 23,45 | 0,875 | 0,649 | 0,452 | ghép lượt A (trước mét 270) và lượt B (vòm xa); nền xa lọc theo độ đục, màu, cỡ, độ cao |
-| **v3** | **23,37** | **0,873** | **0,627** | **0,455** | thêm luật bỏ splat nền xa nằm trong vùng bị che ở ≥ 88 % số khung: mất 0,08 dB trên khung giữ lại nhưng hết vệt tối lơ lửng ở chân trời khi nhìn từ camera ảo. Bản đăng |
+| v3 | 23,37 | 0,873 | 0,627 | 0,455 | thêm luật bỏ splat nền xa nằm trong vùng bị che ở ≥ 88 % số khung: mất 0,08 dB trên khung giữ lại nhưng hết vệt tối lơ lửng ở chân trời khi nhìn từ camera ảo. Bản 1 |
+| **v4** | **23,47** | **0,875** | **0,603** | **0,419** | splat như v3; mặt đường cân màu từng mét, khử vệt bóng, vạch sơn tách ra và vẽ lại trong shader; hạt nhựa lọc theo khoảng cách; nền đất có vân. Bản 1.1 |
 
 Theo vùng (v3): trời 30,1 dB, mặt đường 22,6 dB, công trình 21,2 dB, cây bụi 23,1 dB. Trời giảm 2 dB so với v1 vì splat nền xa che một phần trời vẽ.
+
+Theo vùng (v4): trời 30,1 dB, mặt đường 22,8 dB, công trình 21,1 dB, cây bụi 23,0 dB.
+
+Độ liền mạch chế độ Tự lái (`make smooth`, bước 1/8 s, giây 3–25,8): điểm giật trung bình 50,2 → 21,1, bước nặng nhất 2081 → 207. Chỗ nặng nhất của v3 là vạch màu lam xám chắn ngang mặt đường ở mét 390–407 (khung nguồn lệch cân trắng); các chỗ khác là xe bật tắt tức thì và mẫu xe nạp trễ.
 
 | Phép thử | Kết quả |
 |---|---|

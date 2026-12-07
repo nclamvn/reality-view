@@ -8,7 +8,7 @@ V ?= v_moi
 FR ?= 30,90,150,210,270,330
 PY = python3
 
-.PHONY: all frames masks speed sfm exposure align road init sky train splat vehicles tiles video post gates test measure measure-ho holdout flicker vehicle-sheet serve calib
+.PHONY: all frames masks speed sfm exposure align road init sky train splat vehicles tiles video post gates test measure measure-ho holdout flicker smooth vehicle-sheet serve calib
 
 all: frames masks speed sfm exposure align road init sky train splat vehicles tiles gates
 
@@ -29,13 +29,13 @@ splat:    ; $(PY) pipeline/12a_merge_runs.py work/splat/r12k.ply work/splat/r12k
 vehicles: ; $(PY) pipeline/14_track.py track && $(PY) pipeline/15_vehicles.py && $(PY) tools/vehicle_sheet.py
 # tờ kiểm xe: work/seg/vehicle_sheet_*.jpg. Xem từng xe, ghi xe giả (bo) hoặc quỹ đạo đo tay (sua) vào pipeline/vehicles_review.json rồi chạy lại bước 15 TRƯỚC KHI ĐĂNG
 vehicle-sheet: ; $(PY) pipeline/15_vehicles.py && $(PY) tools/vehicle_sheet.py
-tiles:    ; $(PY) pipeline/16_tiles.py
+tiles:    ; $(PY) pipeline/16_tiles.py && $(PY) pipeline/07_road_paint.py
 video:    ; ffmpeg -v error -y -i $(VIDEO) -an -vf "fps=30,scale=1600:900:flags=lanczos" -c:v libx264 -preset medium -crf 30 -pix_fmt yuv420p -g 60 -movflags +faststart viewer/real.mp4 && echo '{"video": "real.mp4"}' > viewer/media.json
 gates:    ; $(PY) pipeline/gates.py align && $(PY) pipeline/gates.py sizes
 
 # sau khi đã có work/dataset (khung, mặt nạ, sparse), work/splat/r12k.ply và work/seg/tracks_c12.json
 post: align road sky splat
-	$(PY) pipeline/15_vehicles.py && $(PY) pipeline/16_tiles.py && $(MAKE) gates
+	$(PY) pipeline/15_vehicles.py && $(PY) pipeline/16_tiles.py && $(PY) pipeline/07_road_paint.py && $(MAKE) gates
 
 test:     ; node tests/governor.test.mjs && node tools/smoke.js
 measure:  ; FR=$(FR) node measure/measure.js $(V) "" && $(PY) measure/score.py $(V) && $(PY) pipeline/gates.py scores $(V)
@@ -46,8 +46,10 @@ holdout:
 	rm -rf work/ho && mkdir -p work/ho && cp -r viewer work/ho/viewer && ln -s .. work/ho/work && ln -s ../../pipeline work/ho/pipeline && ln -s ../../case.json work/ho/case.json
 	cd work/ho && HOLDOUT=10 $(PY) pipeline/05_road_mosaic.py && $(PY) pipeline/06_road_band.py && HOLDOUT=10 $(PY) pipeline/10b_sky.py
 	$(PY) pipeline/12a_merge_runs.py work/splat/r12k_ho.ply work/splat/r12k_b_ho.ply work/splat/r12kf_ho.ply && node pipeline/13_to_spz.js work/splat/r12kf_ho.ply work/ho/viewer/scene.wasm 3
-	cd work/ho && $(PY) pipeline/16_tiles.py
+	cd work/ho && $(PY) pipeline/16_tiles.py && HOLDOUT=10 $(PY) pipeline/07_road_paint.py
 measure-ho: ; RV_ROOT=work/ho/viewer FR=$(FR) node measure/measure.js $(V)_ho "" && $(PY) measure/score.py $(V)_ho
 # chập chờn theo thời gian: 40 khung liền nhau, so với sàn của chính video thật
 flicker:  ; FR=$$(seq -s, 150 189) node measure/measure.js $(V)_seq "" && $(PY) measure/flicker.py $(V)_seq
+# độ liền mạch của chế độ Tự lái: đi hết tuyến theo bước thời gian đều, tìm chỗ hình đổi đột ngột (xe hiện ra, cảnh nhảy)
+smooth:   ; node tools/continuity.js $(V) 3 25.8 0.125 && $(PY) tools/continuity.py $(V)
 serve:    ; node tools/serve.js 8767

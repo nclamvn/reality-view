@@ -185,15 +185,27 @@ for r in out:
     if s_ < 0.35: g_ = min(1.0, v_ * 1.6); r['rgb'] = [int(g_ * 255)] * 3
     else: r['rgb'] = [int(min(1, x * 1.4) * 255) for x in (rr, gg, bb)]
 
-out.sort(key=lambda r: r['t0']); json.dump(dict(fps=FPS, tracks=out), open('viewer/vehicles.json', 'w'), indent=0)
+out.sort(key=lambda r: r['t0'])
 json.dump({str(r['id']): EV_OUT.get(r['id'], []) for r in out}, open('work/seg/vehicle_evidence.json', 'w'))   # cho tools/vehicle_sheet.py
 ego_v = np.median(np.diff(cum)) * FPS
 print('vết hợp lệ', len(out), '| tốc độ xe mình tv', round(ego_v * 3.6), 'km/h')
 def s_at(r, tt):   # vị trí dọc tuyến của vết r tại giây tt (cùng công thức với trang xem)
     if 'ss' not in r: return r['b'] + r['v'] * tt
     n_ = len(r['ss']) - 1; u_ = (tt - r['kt0']) / r['kdt']; i_ = int(min(max(u_, 0), n_ - 1)); return r['ss'][i_] + (r['ss'][i_ + 1] - r['ss'][i_]) * (u_ - i_)
-if CFG.get('veh_curve'):   # một xe bị đổi mã vết giữa chừng (vết này dứt, vết kia bắt đầu trong vòng 1,5 s ở cùng chỗ): không cho vết cũ chạy tiếp, kẻo thành hai xe
+def lat_at(r, tt):
+    if 'ls' not in r: return r['lat']
+    n_ = len(r['ls']) - 1; u_ = min(max((tt - r['kt0']) / r['kdt'], 0), n_ - 1e-4); i_ = int(u_); return r['ls'][i_] + (r['ls'][i_ + 1] - r['ls'][i_]) * (u_ - i_)
+if CFG.get('veh_curve'):   # một xe bị đổi mã vết giữa chừng (vết này dứt, vết kia bắt đầu trong vòng 1,5 s ở cùng chỗ): gộp hai vết thành MỘT xe với một đường cong liền, cùng mẫu xe và màu của vết dài hơn
+    gone = set()
     for r in out:
-        for q in out:
-            if q is not r and 0 <= q['t0'] - r['t1'] <= 1.5 and abs(s_at(r, r['t1']) + r['v'] * (q['t0'] - r['t1']) - s_at(q, q['t0'])) < 8 and abs(r['lat'] - q['lat']) < 1.8: g_ = (q['t0'] - r['t1']) / 2; r['post'] = min(r.get('post', 6), g_); q['pre'] = min(q.get('pre', 6), g_); print('nối vết', r['id'], '→', q['id'])
+        while id(r) not in gone:
+            q = next((q for q in out if q is not r and id(q) not in gone and 0 <= q['t0'] - r['t1'] <= 1.5 and abs(s_at(r, r['t1']) + r['v'] * (q['t0'] - r['t1']) - s_at(q, q['t0'])) < 8 and abs(lat_at(r, r['t1']) - lat_at(q, q['t0'])) < 1.8), None)
+            if q is None: break
+            kt0 = r.get('kt0', r['t0']); ts = kt0 + 0.5 * np.arange(int(np.ceil((q['t1'] - kt0) / 0.5)) + 1); ta, tb = r['t1'], q['t0']
+            def bl(f, t): return f(r, t) if t <= ta else f(q, t) if t >= tb else f(r, ta) + (f(q, tb) - f(r, ta)) * (t - ta) / max(tb - ta, 1e-6)
+            ss, ls = [round(float(bl(s_at, t)), 2) for t in ts], [round(float(bl(lat_at, t)), 2) for t in ts]; big = r if r['n'] >= q['n'] else q
+            print('nối vết', r['id'], '→', q['id'], '(gộp thành một xe, mẫu và màu theo vết', big['id'], ')')
+            r.update(kt0=float(kt0), kdt=0.5, ss=ss, ls=ls, t1=q['t1'], post=q.get('post', 6), n=r['n'] + q['n'], kind=big['kind'], rgb=big['rgb'], h=big['h'], zmax=max(r['zmax'], q['zmax']), zmin=min(r['zmin'], q['zmin'])); gone.add(id(q))
+    out = [r for r in out if id(r) not in gone]
+json.dump(dict(fps=FPS, tracks=out), open('viewer/vehicles.json', 'w'), indent=0)
 for r in out: print(r['id'], r['kind'], r['dir'], 'làn', r['lane'], 'lat', r['lat'], r.get('frames', ''), 'v', round(r['v'] * 3.6), 'km/h', 't', r['t0'], '→', r['t1'], 'n', r['n'], 'z', r['zmin'], '→', r['zmax'], 'cao', r['h'], 'màu', r['rgb'])

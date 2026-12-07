@@ -8,7 +8,7 @@ V ?= v_moi
 FR ?= 30,90,150,210,270,330
 PY = python3
 
-.PHONY: all frames masks speed sfm exposure align road init sky train splat vehicles tiles video post gates test measure measure-ho holdout flicker smooth objects vehicle-sheet serve calib
+.PHONY: all frames masks speed sfm exposure align road init sky train splat vehicles tiles video post gates test measure measure-ho holdout flicker smooth objects film vehicle-sheet serve calib
 
 all: frames masks speed sfm exposure align road init sky train splat vehicles tiles gates
 
@@ -56,5 +56,11 @@ measure-ho: ; RV_ROOT=work/ho/viewer FR=$(FR) node measure/measure.js $(V)_ho ""
 # chập chờn theo thời gian: 40 khung liền nhau, so với sàn của chính video thật
 flicker:  ; FR=$$(seq -s, 150 189) node measure/measure.js $(V)_seq "" && $(PY) measure/flicker.py $(V)_seq
 # độ liền mạch của chế độ Tự lái: đi hết tuyến theo bước thời gian đều, tìm chỗ hình đổi đột ngột (xe hiện ra, cảnh nhảy)
-smooth:   ; node tools/continuity.js $(V) 3 25.8 0.125 && $(PY) tools/continuity.py $(V)
+ST0 ?= 0
+ST1 ?= 29.8
+SFPS ?= 12
+# đi trọn video bằng tools/render.js (một lần dựng cho mỗi ảnh, đồng hồ ảo), ảnh 480×270, rồi chấm điểm giật theo từng giây
+smooth:   ; rm -rf work/cont/$(V) && SIZE=480x270 K=1 node tools/render.js work/cont/$(V) $(ST0) $(ST1) $(SFPS) && DT=$$(python3 -c 'print(1/$(SFPS))') T0=$(ST0) $(PY) tools/continuity.py $(V)
+# phim dựng: trọn video, 30 khung/giây, 1280×720, 4 khung con mỗi khung (nhoè chuyển động)
+film:     ; SIZE=1280x720 K=4 node tools/render.js work/film 0 "" 30 && ffmpeg -y -loglevel error -framerate 30 -i work/film/%05d.jpg -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -movflags +faststart viewer/film.mp4
 serve:    ; node tools/serve.js 8767

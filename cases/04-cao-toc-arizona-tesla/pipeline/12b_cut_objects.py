@@ -32,6 +32,8 @@ if G.get('navy'):  # vệt xanh sẫm: màu cabin xe đầu kéo và vệt đư�
     bl = (rgb[:, 2] > rgb[:, 0] + 0.06) & (rgb @ [0.3, 0.59, 0.11] < 0.4); add(bl & (np.abs(lat) < 40) & (h > 1), 'vệt xanh sẫm')
 if 'opp' in G:     # lòng đường chiều ngược lại (dựng bù): splat cao hơn mặt đường ở đó là vệt xe ngược chiều
     l0, l1, hm = G['opp']; add((lat > l0) & (lat < l1) & (h > hm), 'chiều ngược lại')
+if 'ahead' in G:   # quá cuối tuyến (camera gốc chỉ thấy từ xa, splat là vệt đen lơ lửng): bỏ mọi thứ cao hơn mặt đất gần tim đường
+    s_, l_, h_ = G['ahead']; add((s > s_) & (np.abs(lat) < l_) & (h > h_), 'phía trước cuối tuyến')
 if 'haze' in G:    # sương mờ lơ lửng: đục dưới ngưỡng mà to
     o_, r_, h_ = G['haze']; add((op < o_) & (smax > r_) & (h > h_), 'sương mờ')
 if 'far' in G:     # nền xa: chỉ giữ splat đặc và gọn; đốm mờ hay to là vệt nhoè khi nhìn từ góc khác

@@ -199,13 +199,42 @@ if CFG.get('veh_curve'):   # một xe bị đổi mã vết giữa chừng (vế
     gone = set()
     for r in out:
         while id(r) not in gone:
-            q = next((q for q in out if q is not r and id(q) not in gone and 0 <= q['t0'] - r['t1'] <= 1.5 and abs(s_at(r, r['t1']) + r['v'] * (q['t0'] - r['t1']) - s_at(q, q['t0'])) < 8 and abs(lat_at(r, r['t1']) - lat_at(q, q['t0'])) < 1.8), None)
+            q = next((q for q in out if q is not r and id(q) not in gone and r['t0'] < q['t0'] and -1.5 <= q['t0'] - r['t1'] <= 1.5 and abs(s_at(r, max(r['t1'], q['t0'])) - s_at(q, max(r['t1'], q['t0']))) < 8 and abs(lat_at(r, min(r['t1'], q['t0'])) - lat_at(q, min(r['t1'], q['t0']) + 0.01)) < 1.8), None)   # cả hai vết chồng nhau tới 1,5 s (máy bám vết cấp mã mới trước khi bỏ mã cũ)
             if q is None: break
             kt0 = r.get('kt0', r['t0']); ts = kt0 + 0.5 * np.arange(int(np.ceil((q['t1'] - kt0) / 0.5)) + 1); ta, tb = r['t1'], q['t0']
-            def bl(f, t): return f(r, t) if t <= ta else f(q, t) if t >= tb else f(r, ta) + (f(q, tb) - f(r, ta)) * (t - ta) / max(tb - ta, 1e-6)
+            def bl(f, t):
+                if tb < ta:   # chồng nhau: trộn tuyến tính hai vết trong khoảng chồng
+                    w = min(max((t - tb) / (ta - tb), 0), 1); return f(r, t) * (1 - w) + f(q, t) * w if tb <= t <= ta else (f(r, t) if t < tb else f(q, t))
+                return f(r, t) if t <= ta else f(q, t) if t >= tb else f(r, ta) + (f(q, tb) - f(r, ta)) * (t - ta) / max(tb - ta, 1e-6)
             ss, ls = [round(float(bl(s_at, t)), 2) for t in ts], [round(float(bl(lat_at, t)), 2) for t in ts]; big = r if r['n'] >= q['n'] else q
             print('nối vết', r['id'], '→', q['id'], '(gộp thành một xe, mẫu và màu theo vết', big['id'], ')')
             r.update(kt0=float(kt0), kdt=0.5, ss=ss, ls=ls, t1=q['t1'], post=q.get('post', 6), n=r['n'] + q['n'], kind=big['kind'], rgb=big['rgb'], h=big['h'], zmax=max(r['zmax'], q['zmax']), zmin=min(r['zmin'], q['zmin'])); gone.add(id(q))
     out = [r for r in out if id(r) not in gone]
+# Cửa sổ ngoại suy ở hai đầu (case.json veh_edges): video dài LEN giây, trang chiếu trọn 0 → LEN nên
+#  - xe đã có mặt từ khung đầu (t0 ≤ 0,2 s) hay còn tới khung cuối (t1 ≥ LEN − 0,2 s) thì chạy tiếp ngoài khoảng đo, không mờ dần giữa màn hình;
+#  - xe vượt lên từ phía sau (nhanh hơn xe mình lúc xuất hiện) thì đã chạy sau lưng từ trước: kéo dài phía trước để nó đi vào từ sau camera thay vì hiện ra cách 20 m;
+#    xe tụt lại phía sau (chậm hơn lúc biến mất) cũng vậy ở phía sau.
+#  - hai xe chồng lên nhau trong phần ngoại suy: rút ngắn phần ngoại suy của xe đó tới trước chỗ chồng.
+VE = CFG.get('veh_edges')
+if VE:
+    LEN_ = (len(F) - 1) / FPS; ego_s = lambda tt: np.interp(tt * FPS, np.arange(len(cum)), cum)
+    ego_vat = lambda tt: (ego_s(tt + 0.5) - ego_s(tt - 0.5))
+    for r in out:
+        v0 = s_at(r, r['t0'] + 0.25) - s_at(r, r['t0'] - 0.25); v1 = s_at(r, r['t1'] + 0.25) - s_at(r, r['t1'] - 0.25)
+        if r['t0'] <= 0.2: r['pre'] = max(r.get('pre', 6), VE[0])
+        elif v0 * 2 > ego_vat(r['t0']) + 1.0 and s_at(r, r['t0']) - ego_s(r['t0']) < 60: r['pre'] = max(r.get('pre', 6), VE[1])
+        if r['t1'] >= LEN_ - 0.2: r['post'] = max(r.get('post', 6), VE[0])
+        elif v1 * 2 < ego_vat(r['t1']) - 1.0 and s_at(r, r['t1']) - ego_s(r['t1']) < 60: r['post'] = max(r.get('post', 6), VE[1])
+    def occ(r, tt): return s_at(r, tt), lat_at(r, min(max(tt, r['t0']), r['t1']))
+    for r in out:
+        for q in out:
+            if q is r: continue
+            for side in ('pre', 'post'):
+                ts = np.arange(r['t0'] - r.get('pre', 6), r['t0'], 0.1) if side == 'pre' else np.arange(r['t1'], r['t1'] + r.get('post', 6), 0.1)
+                for tt in (ts[::-1] if side == 'pre' else ts):
+                    if not (q['t0'] - q.get('pre', 6) <= tt <= q['t1'] + q.get('post', 6)): continue
+                    (s1, l1), (s2, l2) = occ(r, tt), occ(q, tt)
+                    if abs(s1 - s2) < 6.0 and abs(l1 - l2) < 2.2:
+                        new = max(0.3, (r['t0'] - tt - 0.5) if side == 'pre' else (tt - r['t1'] - 0.5)); print('xe', r['id'], 'chồng xe', q['id'], 'ở', round(float(tt), 1), 's → rút', side, round(r.get(side, 6), 1), '→', round(float(new), 1)); r[side] = float(new); break
 json.dump(dict(fps=FPS, tracks=out), open('viewer/vehicles.json', 'w'), indent=0)
 for r in out: print(r['id'], r['kind'], r['dir'], 'làn', r['lane'], 'lat', r['lat'], r.get('frames', ''), 'v', round(r['v'] * 3.6), 'km/h', 't', r['t0'], '→', r['t1'], 'n', r['n'], 'z', r['zmin'], '→', r['zmax'], 'cao', r['h'], 'màu', r['rgb'])

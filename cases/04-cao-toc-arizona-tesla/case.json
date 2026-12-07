@@ -524,6 +524,11 @@
    1.2,
    2.5,
    25
+  ],
+  "ahead": [
+   640,
+   40,
+   1.0
   ]
  },
  "rail_left": [
@@ -559,5 +564,39 @@
   "top": 1.9
  },
  "semi_cab": 14541286,
- "semi_skirt": true
+ "semi_skirt": true,
+ "road_ext": {
+  "start_win": [
+   8,
+   63
+  ],
+  "end_win": [
+   -60,
+   -5
+  ],
+  "min_len": 150,
+  "end_extra": [
+   {
+    "lat": -14.9
+   },
+   {
+    "lat": 5.71
+   }
+  ],
+  "end_flat": [
+   [
+    9.4,
+    16.0
+   ]
+  ]
+ },
+ "path_ext": [
+  80,
+  320
+ ],
+ "time_ext": 4,
+ "veh_edges": [
+  3.0,
+  3.0
+ ]
 }

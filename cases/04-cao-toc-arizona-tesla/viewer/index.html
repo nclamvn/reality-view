@@ -131,6 +131,20 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), sstep = (a, b, x) => { c
 { // hạt phim: một ô nhiễu nhỏ lát kín màn hình
   const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'), d = x.createImageData(160, 160); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); $('grain').style.backgroundImage = `url(${c.toDataURL()})`; }
 let EGOSUN = null, EGOWANT = false, LOOPF = false, LOOPN = 0;
+/* ── Kéo dài tuyến ra ngoài hai đầu dữ liệu để phủ trọn 0 → LEN giây mà không lộ mép thế giới (phần DỰNG BÙ).
+   Tim đường: trước mét 0 kéo thẳng theo tiếp tuyến đầu; sau mét cuối đi tiếp theo cung tròn có độ cong đo ở 75 m cuối (≈ 0,045°/m), dốc dọc giữ như 40 m cuối.
+   RXA: các mảng x, z, y, nx, nz, lo, hi mỗi mét từ −EXB tới L + EXF; roadAtX(s, khoá) đọc ở mét s bất kỳ */
+const RJ0 = await fetch('road.json').then(r => r.json()).catch(() => null), [EXB, EXF] = CASE.path_ext || [80, 320];
+const RXA = RJ0 ? (() => { const n = RJ0.st.length, th = i => Math.atan2(RJ0.z[Math.min(i + 5, n - 1)] - RJ0.z[Math.max(i - 5, 0)], RJ0.x[Math.min(i + 5, n - 1)] - RJ0.x[Math.max(i - 5, 0)]);
+  let dth = th(n - 6) - th(n - 81); dth = Math.atan2(Math.sin(dth), Math.cos(dth)); const kap = CASE.path_kappa ?? dth / (RJ0.st[n - 6] - RJ0.st[n - 81]);
+  const gyE = (RJ0.y[n - 1] - RJ0.y[n - 41]) / (RJ0.st[n - 1] - RJ0.st[n - 41]), gyB = (RJ0.y[40] - RJ0.y[0]) / (RJ0.st[40] - RJ0.st[0]), K = ['x', 'z', 'y', 'nx', 'nz', 'lo', 'hi'], o = { s0: -EXB, kap, sEnd: RJ0.st[n - 1] };
+  for (const k of K) o[k] = []; const a0 = th(5), push = v => K.forEach((k, j) => o[k].push(v[j]));
+  for (let sa = -EXB; sa < 0; sa++) push([RJ0.x[0] + Math.cos(a0) * sa, RJ0.z[0] + Math.sin(a0) * sa, RJ0.y[0] + gyB * sa, RJ0.nx[0], RJ0.nz[0], RJ0.lo[0], RJ0.hi[0]]);
+  for (let i = 0; i < n; i++) push(K.map(k => RJ0[k][i]));
+  let x = RJ0.x[n - 1], z = RJ0.z[n - 1], a = th(n - 6); const aE = a, nE = [RJ0.nx[n - 1], RJ0.nz[n - 1]];
+  for (let sa = 1; sa <= EXF; sa++) { a += kap; x += Math.cos(a); z += Math.sin(a); const c = Math.cos(a - aE), sn = Math.sin(a - aE); push([x, z, RJ0.y[n - 1] + gyE * sa, nE[0] * c - nE[1] * sn, nE[0] * sn + nE[1] * c, RJ0.lo[n - 1], RJ0.hi[n - 1]]); }
+  return o; })() : null;
+const roadAtX = (sa, key) => { const a = RXA[key], i = clamp(sa + EXB, 0, a.length - 1.001), k = Math.floor(i); return a[k] + (a[k + 1] - a[k]) * (i - k); };
 const A = await fetch('align.json').then(r => r.json()), F = A.frames, FPS = A.fps || 6, LEN = (F.length - 1) / FPS, SCALE = 0.95;
 const EXPO = await fetch('exposure.json').then(r => r.ok ? r.json() : null).catch(() => null), expoAt = f => { const e = EXPO.e, i = Math.max(0, Math.min(e.length - 2, Math.floor(f))), a = Math.max(0, Math.min(1, f - i)); return e[i] * (1 - a) + e[i + 1] * a; };   /* tuỳ chọn: thiếu tệp thì phơi sáng cố định */
 const canvas = $('gl'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });   /* khử răng cưa làm trong khung đệm riêng của hậu kỳ (MSAA 4×) */
@@ -181,9 +195,17 @@ $('lt').textContent = 'ĐANG DỰNG XE VÀ ÁNH SÁNG';
 const V = a => new THREE.Vector3(...a), P = F.map(f => V(f.p)), FW = F.map(f => V(f.fwd)), UP = F.map(f => V(f.up));
 const curve = new THREE.CatmullRomCurve3(P, false, 'centripetal', 0.5);
 /* case.json path_smooth (giây): vị trí camera từng khung mang nhiễu vài cm, ở 12 khung/giây thành rung tốc độ thấy được khi camera ảo bám theo. PS là quỹ đạo đã lọc Gauss; chế độ đo (CMP) vẫn dùng P gốc */
-const PS = (() => { const sg = (CASE.path_smooth || 0) * FPS; if (!(sg > 0.3)) return P; const n = P.length - 1, R = Math.ceil(3 * sg), at = k => k < 0 ? P[0].clone().multiplyScalar(2).sub(P[Math.min(-k, n)]) : k > n ? P[n].clone().multiplyScalar(2).sub(P[Math.max(2 * n - k, 0)]) : P[k];
+/* quỹ đạo camera ngoài hai đầu (TEXT giây mỗi phía): chạy tiếp trên tim đường kéo dài, giữ độ lệch ngang và độ cao so với tim đường ở khung đầu/cuối,
+   tốc độ bằng tốc độ trung bình của 1 giây đầu/cuối. Gộp với P thành PX rồi mới lọc Gauss, nên chỗ nối trơn */
+const NXT = Math.round((CASE.time_ext ?? 4) * FPS), PX = (() => { if (!RXA) return P; const sOf = tt => np_interp(tt, RJ0.t, RJ0.st), L0 = (P.length - 1) / FPS;
+  const frameOff = (p, sa) => { const c = new THREE.Vector3(roadAtX(sa, 'x'), roadAtX(sa, 'y'), roadAtX(sa, 'z')); return [(p.x - c.x) * roadAtX(sa, 'nx') + (p.z - c.z) * roadAtX(sa, 'nz'), p.y - c.y]; };
+  const at = (sa, [lt, dy]) => new THREE.Vector3(roadAtX(sa, 'x') + roadAtX(sa, 'nx') * lt, roadAtX(sa, 'y') + dy, roadAtX(sa, 'z') + roadAtX(sa, 'nz') * lt);
+  const s0 = sOf(0), sE = sOf(L0), v0 = sOf(1) - s0, vE = sE - sOf(L0 - 1), o0 = frameOff(P[0], s0), oE = frameOff(P[P.length - 1], sE), pre = [], post = [];
+  for (let k = NXT; k >= 1; k--) pre.push(at(s0 - v0 * k / FPS, o0)); for (let k = 1; k <= NXT; k++) post.push(at(sE + vE * k / FPS, oE)); return [...pre, ...P, ...post]; })(), NB = PX === P ? 0 : NXT;
+function np_interp(x, xs, ys) { if (x <= xs[0]) return ys[0] + (ys[1] - ys[0]) / (xs[1] - xs[0]) * (x - xs[0]); const n = xs.length - 1; if (x >= xs[n]) return ys[n] + (ys[n] - ys[n - 1]) / (xs[n] - xs[n - 1]) * (x - xs[n]); let lo = 0, hi = n; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] > x) hi = m; else lo = m; } return ys[lo] + (ys[hi] - ys[lo]) * (x - xs[lo]) / (xs[hi] - xs[lo]); }
+const PS = (() => { const P = PX, sg = (CASE.path_smooth || 0) * FPS; if (!(sg > 0.3)) return P; const n = P.length - 1, R = Math.ceil(3 * sg), at = k => k < 0 ? P[0].clone().multiplyScalar(2).sub(P[Math.min(-k, n)]) : k > n ? P[n].clone().multiplyScalar(2).sub(P[Math.max(2 * n - k, 0)]) : P[k];
   return P.map((_, i) => { const o = new THREE.Vector3(); let ws = 0; for (let j = -R; j <= R; j++) { const w = Math.exp(-0.5 * (j / sg) ** 2); o.addScaledVector(at(i + j), w); ws += w; } return o.multiplyScalar(1 / ws); }); })();
-function posAt(t) { const u = clamp(t * FPS, 0, F.length - 1.0001), i = Math.floor(u), k = u - i, p0 = PS[Math.max(i - 1, 0)], p1 = PS[i], p2 = PS[i + 1], p3 = PS[Math.min(i + 2, F.length - 1)], k2 = k * k, k3 = k2 * k;
+function posAt(t) { const NP = PS.length, u = clamp(t * FPS + NB, 0, NP - 1.0001), i = Math.floor(u), k = u - i, p0 = PS[Math.max(i - 1, 0)], p1 = PS[i], p2 = PS[i + 1], p3 = PS[Math.min(i + 2, NP - 1)], k2 = k * k, k3 = k2 * k;
   const c = (a, b, c2, d) => 0.5 * ((2 * b) + (-a + c2) * k + (2 * a - 5 * b + 4 * c2 - d) * k2 + (-a + 3 * b - 3 * c2 + d) * k3); return new THREE.Vector3(c(p0.x, p1.x, p2.x, p3.x), c(p0.y, p1.y, p2.y, p3.y), c(p0.z, p1.z, p2.z, p3.z)); }
 function origPose(t) { const u = clamp(t * FPS, 0, F.length - 1.0001), i = Math.floor(u), k = u - i; return { p: posAt(t), fwd: FW[i].clone().lerp(FW[i + 1], k).normalize(), up: UP[i].clone().lerp(UP[i + 1], k).normalize() }; }
 function heading(t) { const d = posAt(t + 1.6).sub(posAt(t - 1.6)); d.y = 0; return d.lengthSq() > 1e-6 ? d.normalize() : new THREE.Vector3(0, 0, -1); }
@@ -274,7 +296,7 @@ const route = new THREE.Mesh(routeGeo, new THREE.ShaderMaterial({ transparent: t
 route.renderOrder = 6; route.frustumCulled = false; scene.add(route);
 function updRoute(t) { const p = routeGeo.attributes.position.array, uv = routeGeo.attributes.uv.array;
   const t0 = t + 2.6 / Math.max(speedAt(t), 2);   /* vệt bắt đầu ngay trước mũi xe (xe dài ~4,5 m, tâm xe ở giữa) */
-  for (let k = 0; k < ROUTE_N; k++) { const tt = Math.min(t0 + k * 0.22, LEN - 0.01), c = posAt(tt), h = heading(tt), rx = -h.z, rz = h.x, w = 0.95; c.y = groundY(tt) + 0.06;
+  for (let k = 0; k < ROUTE_N; k++) { const tt = Math.min(t0 + k * 0.22, LEN + 3.9), c = posAt(tt), h = heading(tt), rx = -h.z, rz = h.x, w = 0.95; c.y = groundY(tt) + 0.06;
     p.set([c.x - rx * w, c.y, c.z - rz * w, c.x + rx * w, c.y, c.z + rz * w], k * 6); uv.set([0, k / (ROUTE_N - 1), 1, k / (ROUTE_N - 1)], k * 4); }
   routeGeo.attributes.position.needsUpdate = true; routeGeo.attributes.uv.needsUpdate = true; }
 // vòng quét lúc cảnh "hiện hình"
@@ -406,14 +428,42 @@ try { RJ = await fetch('road.json').then(r => r.json()); const TL = new THREE.Te
       scene.add(new THREE.Mesh(gb, new THREE.MeshLambertMaterial({ color: topC, side: THREE.DoubleSide }))); }
   } catch (e) { console.warn('không nạp được dải phân cách', e); }
 } catch (e) { console.warn('không nạp được mặt đường', e); RJ = null; }
+// ── Mặt đường DỰNG BÙ ngoài hai đầu tuyến (road_ext.json, bước 07): màu theo dải ngang lấy trung vị 55 m sát mỗi đầu, hạt nhựa như mặt đường đo,
+//    vạch sơn nối tiếp đúng vị trí ngang và pha vạch đứt đo được. Phủ từ −80 m tới mét 0 + 25 (mờ dần vào ảnh ghép, nơi 25 m đầu gần như không có mẫu)
+//    và từ mét cuối − 8 tới + 320 (mờ dần ra), chìm dần vào sương khi càng xa phần đo. ?ext=0 tắt để so
+try { const EJ = RJ && RXA && Q.get('ext') !== '0' ? await fetch('road_ext.json').then(r => r.ok ? r.json() : null).catch(() => null) : null;
+  if (EJ) for (const [side, sd] of Object.entries(EJ.sides)) { const L = RXA.sEnd, [A0, A1, F0, F1] = side === 'start' ? [-EXB, 25, 25, 10] : [L - 8, L + EXF, L - 8, L];
+    const prof = sd.prof, NPf = prof.length, pt = new Uint8Array(NPf * 4); prof.forEach((c, i) => { pt[i * 4] = c[0] * 255; pt[i * 4 + 1] = c[1] * 255; pt[i * 4 + 2] = c[2] * 255; pt[i * 4 + 3] = 255; });
+    const ptex = new THREE.DataTexture(pt, NPf, 1, THREE.RGBAFormat); ptex.colorSpace = THREE.SRGBColorSpace; ptex.magFilter = ptex.minFilter = THREE.LinearFilter; ptex.needsUpdate = true;
+    const pos = [], uv = [], ix = []; let n = 0; const LO = -15.8, HI = 15.8;
+    for (let sa = A0; sa <= A1; sa += 1) { for (const lt of [LO, HI]) { pos.push(roadAtX(sa, 'x') + roadAtX(sa, 'nx') * lt, roadAtX(sa, 'y') + 0.004, roadAtX(sa, 'z') + roadAtX(sa, 'nz') * lt); uv.push(lt, sa); } if (n) { const q = 2 * n - 2; ix.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } n++; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
+    const LN = sd.lines.slice(0, 8), lines = LN.map(l => `{ float dl = abs(l - (${l.lat.toFixed(3)})), a = 1.0 - smoothstep(${l.hw.toFixed(3)} - fl, ${l.hw.toFixed(3)} + fl, dl);` + (l.dash ? ` float ph = mod(s - ${l.phase.toFixed(3)} + ${(l.len / 2).toFixed(3)}, ${l.per.toFixed(3)}); a *= smoothstep(-fs, fs, ph) * (1.0 - smoothstep(${l.len.toFixed(3)} - fs, ${l.len.toFixed(3)} + fs, ph));` : '') + ` c = mix(c, vec3(${l.rgb.map(v => (Math.min(0.92, v * 1.22) ** 2.2).toFixed(3)).join(', ')}) * (0.82 + 0.18 * vn(w.xz * 9.0)), a * 0.94); }`).join('\n');
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, uniforms: { prof: { value: ptex }, ...roadU },
+      vertexShader: 'varying vec2 u; varying vec3 w; void main(){ u = uv; w = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }',
+      fragmentShader: `varying vec2 u; varying vec3 w; uniform sampler2D prof; uniform vec3 car, haze; uniform float R;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
+        void main(){ float l = u.x, s = u.y, px = max(length(vec2(dFdx(w.x), dFdy(w.x))), length(vec2(dFdx(w.z), dFdy(w.z)))), fl = fwidth(l) * 0.75 + 0.004, fs = fwidth(s) * 0.75 + 0.01;
+          vec3 c = texture2D(prof, vec2((l - (${EJ.l0.toFixed(2)})) / (${(NPf * EJ.res).toFixed(2)}), 0.5)).rgb;
+          float g = (vn(w.xz * 90.0) - 0.5) * 0.2 * clamp(1.0 - px * 60.0, 0.0, 1.0) + (vn(w.xz * 21.0) - 0.5) * 0.13 * clamp(1.0 - px * 14.0, 0.0, 1.0) + (vn(w.xz * 2.3) - 0.5) * 0.07 * clamp(1.0 - px * 1.5, 0.0, 1.0) + (vn(vec2(s * 0.08, l * 0.6)) - 0.5) * 0.06; c *= 1.0 + g;
+          ${lines}
+          c *= 0.8; { vec3 vd = normalize(cameraPosition - w); c *= mix(vec3(1.0), vec3(${CASE.road_near_tint ? CASE.road_near_tint.map(v => (v ** 2.2).toFixed(3)).join(', ') : '1.0, 1.0, 1.0'}), smoothstep(0.052, 0.105, vd.y)); }
+          float far = ${side === 'start' ? 'smoothstep(0.0, 70.0, -s)' : `smoothstep(${L.toFixed(1)} + 40.0, ${L.toFixed(1)} + 260.0, s)`}; c = mix(c, haze, far * 0.85);   /* càng xa phần đo càng chìm vào sương */
+          float d = distance(w.xz, car.xz); c = mix(c, haze, smoothstep(R - 14.0, R + 12.0, d));
+          float a = ${side === 'start' ? `1.0 - smoothstep(${F1.toFixed(1)}, ${F0.toFixed(1)}, s)` : `smoothstep(${F0.toFixed(1)}, ${F1.toFixed(1)}, s)`} ; a *= 1.0 - smoothstep(14.8, 15.8, abs(l));
+          gl_FragColor = vec4(c, a);
+          #include <colorspace_fragment>
+        }` });
+    const mesh = new THREE.Mesh(g, mat); mesh.renderOrder = 1; scene.add(mesh); }
+} catch (e) { console.warn('không dựng được mặt đường kéo dài', e); }
 // ── Vật đứng dựng lại sạch (bước 08): giá biển long môn, biển chỉ dẫn, biển quảng cáo là tấm ảnh nướng từ chính video (màu và chữ đúng như video, mép cắt theo
 //    độ khác màu trời, xem pipeline/08_cards.py); cột đèn, cột điện, dây điện dựng hình khối theo vị trí đo từ điểm SfM. Splat cũ ở chỗ các vật này đã bị bỏ (12b)
 const OBJ = new THREE.Group(); scene.add(OBJ); let HORIZ = null; if (Q.get('obj') === '0') OBJ.visible = false;   /* obj=0, wire=0, shrub=0, hz=0: tắt từng phần để đo riêng */
 try { const OJ = RJ ? await fetch('objects.json').then(r => r.ok ? r.json() : null).catch(() => null) : null;
   if (OJ) { const NS = RJ.st.length - 1;
     /* điểm theo hệ đường → thế giới; ngoài hai đầu tuyến kéo thẳng theo tiếp tuyến */
-    const rw = (sa, lat, h) => { const k = sa < 0 ? 0 : sa > NS ? NS - 1 : null, ss = clamp(sa, 0, NS - 0.001); let x = roadAt(ss, 'x'), z = roadAt(ss, 'z'), y = roadAt(ss, 'y'); const nx = roadAt(ss, 'nx'), nz = roadAt(ss, 'nz');
-      if (k !== null) { const tx = RJ.x[k + 1] - RJ.x[k], tz = RJ.z[k + 1] - RJ.z[k], L = Math.hypot(tx, tz), e = sa - ss; x += tx / L * e; z += tz / L * e; } return new THREE.Vector3(x + nx * lat, y + h, z + nz * lat); };
+    const rw = (sa, lat, h) => new THREE.Vector3(roadAtX(sa, 'x') + roadAtX(sa, 'nx') * lat, roadAtX(sa, 'y') + h, roadAtX(sa, 'z') + roadAtX(sa, 'nz') * lat);   /* điểm theo hệ đường → thế giới, cả ngoài hai đầu tuyến (tim đường kéo dài) */
     const TL2 = new THREE.TextureLoader(), metal = new THREE.MeshStandardMaterial({ color: 0x8f969c, roughness: 0.45, metalness: 0.7, fog: false }), wood = new THREE.MeshStandardMaterial({ color: 0x5e4f40, roughness: 0.9, fog: false }), dark = new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.6, metalness: 0.3, fog: false });
     for (const c of OJ.cards) { const [l0, l1] = c.lat, [h0, h1] = c.h, at = (lt, hh) => rw(c.a * lt + c.s, lt, hh);
       const g = new THREE.BufferGeometry(), q = [at(l0, h0), at(l1, h0), at(l0, h1), at(l1, h1)]; g.setAttribute('position', new THREE.Float32BufferAttribute(q.flatMap(v => [v.x, v.y, v.z]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setIndex([0, 1, 2, 2, 1, 3]); g.computeVertexNormals();
@@ -448,7 +498,7 @@ try { const OJ = RJ ? await fetch('objects.json').then(r => r.ok ? r.json() : nu
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
       const tx = await TL2.loadAsync('horizon.png'); tx.colorSpace = THREE.SRGBColorSpace; HORIZ = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false })); HORIZ.renderOrder = -5; HORIZ.frustumCulled = false; scene.add(HORIZ); }
     /* hộ lan thép bên trái (case.json rail_left: lat, cao) ngăn với chiều ngược lại: thanh sóng liền theo tuyến và cột thép mỗi 1,9 m */
-    if (CASE.rail_left) { const [RL, RH] = CASE.rail_left, pos = [], ix = [], S0 = -30, S1 = RJ.len + 30; let n = 0;
+    if (CASE.rail_left) { const [RL, RH] = CASE.rail_left, pos = [], ix = [], S0 = -EXB, S1 = RJ.len + EXF; let n = 0;
       for (let sa = S0; sa <= S1; sa += 2) { const a1 = rw(sa, RL, RH), a0 = rw(sa, RL, RH - 0.32); pos.push(a0.x, a0.y, a0.z, a1.x, a1.y, a1.z); if (n) { const q = 2 * n - 2; ix.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } n++; }
       const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setIndex(ix); bg.computeVertexNormals(); OBJ.add(new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ color: 0xa3a8ac, roughness: 0.35, metalness: 0.8, side: THREE.DoubleSide, fog: false })));
       const NP = Math.floor((S1 - S0) / 1.905), post = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, RH, 0.15), dark, NP), m4 = new THREE.Matrix4();
@@ -456,7 +506,7 @@ try { const OJ = RJ ? await fetch('objects.json').then(r => r.ok ? r.json() : nu
     /* lòng đường chiều ngược lại bên kia hộ lan (case.json opp_road: [lat ngoài, lat trong], vạch đứt, vạch liền): camera hầu như chỉ thấy xe chạy ở đó,
        vị trí ngang đo từ chân hộp nhận dạng của xe ngược chiều (−17 … −30 m). Mặt đường dựng bù theo quy cách, không phải ảnh ghép */
     if (CASE.opp_road) { const [A0, A1] = CASE.opp_road.band, DL = CASE.opp_road.dash, SL = CASE.opp_road.solid, pos = [], uv = [], ix = []; let n = 0;
-      for (let sa = -40; sa <= RJ.len + 300; sa += 2) { const p0 = rw(sa, A0, -0.03), p1 = rw(sa, A1, -0.03); pos.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z); uv.push(A0, sa, A1, sa); if (n) { const q = 2 * n - 2; ix.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } n++; }
+      for (let sa = -EXB; sa <= RJ.len + EXF; sa += 2) { const p0 = rw(sa, A0, -0.03), p1 = rw(sa, A1, -0.03); pos.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z); uv.push(A0, sa, A1, sa); if (n) { const q = 2 * n - 2; ix.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } n++; }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
       const lines = DL.map(l => `step(abs(l - (${l.toFixed(2)})), 0.07) * step(fract((u.y + 3.0) / 12.2), 0.25)`).concat(SL.map(l => `step(abs(l - (${l.toFixed(2)})), 0.08)`)).join(' + ');
       OBJ.add(new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: roadU, vertexShader: 'varying vec2 u; varying vec3 w; void main(){ u = uv; w = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }',
@@ -487,9 +537,9 @@ try { const OJ = RJ ? await fetch('objects.json').then(r => r.ok ? r.json() : nu
 // ── Xe thật từ video: chỉ những xe camera thực sự thấy, không sinh thêm xe nào (vehicles.py). Mỗi xe được nhận dạng và bám theo qua các khung (YOLO + ByteTrack),
 // vị trí 3D suy từ chỗ bánh chạm đường (hoặc từ bề ngang hộp với xe bên kia dải phân cách), tốc độ và chiều chạy đo từ chính chuyển động của nó, màu sơn lấy từ ảnh.
 // Ngoài khoảng thời gian camera thấy, xe được ngoại suy với đúng tốc độ đo được trong vài giây để không đột ngột hiện ra hay biến mất.
-const ARC = [0]; for (let i = 1; i < P.length; i++) ARC.push(ARC[i - 1] + P[i].distanceTo(P[i - 1]));
-const arcAtT = t => { const u = clamp(t * FPS, 0, P.length - 1.001), i = Math.floor(u); return mix(ARC[i], ARC[i + 1], u - i); };
-const tAtArc = a => { let lo = 0, hi = P.length - 1; a = clamp(a, 0, ARC[hi] - 0.01); while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ARC[m] > a) hi = m; else lo = m; } return (lo + (a - ARC[lo]) / Math.max(ARC[hi] - ARC[lo], 1e-6)) / FPS; };
+const ARC = [0]; for (let i = 1; i < PX.length; i++) ARC.push(ARC[i - 1] + PX[i].distanceTo(PX[i - 1])); { const a0 = ARC[NB]; for (let i = 0; i < ARC.length; i++) ARC[i] -= a0; }   /* mét 0 = khung đầu của video; âm là phần kéo dài phía sau */
+const arcAtT = t => { const u = clamp(t * FPS + NB, 0, ARC.length - 1.001), i = Math.floor(u); return mix(ARC[i], ARC[i + 1], u - i); };
+const tAtArc = a => { let lo = 0, hi = ARC.length - 1; a = clamp(a, ARC[0], ARC[hi] - 0.01); while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ARC[m] > a) hi = m; else lo = m; } return (lo - NB + (a - ARC[lo]) / Math.max(ARC[hi] - ARC[lo], 1e-6)) / FPS; };
 const camFwd = new THREE.Vector3(); const traffic = new THREE.Group(); scene.add(traffic);
 /* bóng đổ có hướng: một tấm chữ nhật mép mềm, trải từ chân xe ra phía khuất nắng một đoạn bằng chiều cao xe × cot(độ cao mặt trời) */
 const shBC = document.createElement('canvas'); shBC.width = shBC.height = 96; { const x = shBC.getContext('2d'), im = x.createImageData(96, 96); for (let j = 0; j < 96; j++) for (let i = 0; i < 96; i++) { const x1 = Math.abs(i - 47.5) / 47.5, y1 = Math.abs(j - 47.5) / 47.5, d = (x1 ** 3 + y1 ** 3) ** (1 / 3), a = 1 - clamp((d - 0.6) / 0.4, 0, 1); im.data[(j * 96 + i) * 4 + 3] = 255 * a * a * (3 - 2 * a); }   /* hình siêu elip: góc tròn, mép mềm; nửa độ đậm ở 0,8 bán kính */ x.putImageData(im, 0, 0); }
@@ -558,19 +608,21 @@ function vehLat(r, tv) { if (!r.ls) return r.lat; const n = r.ls.length - 1, u =
 function vehFade(v, a) { if (v.fa === a) return; v.fa = a; v.g.visible = a > 0.01; if (v.mats) for (const m of v.mats) { m.transparent = a < 0.999 || m.userData.tr; m.opacity = m.userData.o0 * a; m.depthWrite = a > 0.5 ? m.userData.dw : false; } if (v.shs) for (const q of v.shs) { if (q === v.sun) q.material.opacity = shBM.opacity * a; else q.visible = a > 0.5; } }
 function vehMats(v) { v.mats = []; const seen = new Map(); v.g.traverse(o => { if (!o.isMesh || o.material === shM || o.geometry === shBG || Array.isArray(o.material)) return; let m = seen.get(o.material); if (!m) { m = o.material.clone(); m.userData = { o0: m.opacity, tr: m.transparent, dw: m.depthWrite }; seen.set(o.material, m); v.mats.push(m); } o.material = m; }); const a = v.fa; v.fa = -1; vehFade(v, a ?? 1); }
 function updTraffic(dt, t, cp, vis) { const on2 = $('bt2').getAttribute('aria-pressed') === 'true'; traffic.visible = on2 && vis > 0.02 && !!RJ; if (!traffic.visible || !CAR_TPL.f) return;
-  const sEgo = arcAtT(t), S_END = ARC[ARC.length - 1], tv = t;                          // t = thời gian video (giây), cùng hệ với vết xe
-  for (const r of REAL) { const s = vehS(r, tv), near = Math.abs(s - sEgo) < 240 && tv > r.t0 - (r.pre ?? 6) && tv < r.t1 + (r.post ?? 6) && s > 2 && s < S_END - 2;
+  const sEgo = arcAtT(t), S_A = ARC[0] + 5, S_END = ARC[ARC.length - 1] - 5, tv = t, LIVE = [];   /* S_A…S_END: phạm vi tuyến kể cả phần kéo dài ngoài hai đầu video */                          // t = thời gian video (giây), cùng hệ với vết xe
+  for (const r of REAL) { const s = vehS(r, tv), near = Math.abs(s - sEgo) < 240 && tv > r.t0 - (r.pre ?? 6) && tv < r.t1 + (r.post ?? 6) && s > S_A && s < S_END;
     if (!near) { if (r.veh) vehFade(r.veh, 0); continue; }
     if (!r.veh) { r.veh = buildVeh(r); traffic.add(r.veh.g); }
     const dir = r.dir === 'O' ? -1 : 1, sc = s + (CASE.veh_rear_ref && !r.cref ? r.veh.L / 2 * dir : 0);   /* veh_rear_ref (ca 04): đáy hộp nhận dạng là đầu xe gần camera (đuôi xe cùng chiều, mũi xe ngược chiều), tâm mẫu xe phải lùi ra xa nửa chiều dài */
     const tt = tAtArc(sc), c = posAt(tt), hd = heading(tt), g = r.veh.g;
     const lt = vehLat(r, tv), pre = r.pre ?? 6, post = r.post ?? 6, FD = r.veh.L > 12 ? 1.6 : 0.8;   /* xe dài (đầu kéo) hiện dần chậm hơn: một khối 21 m bật ra giữa khung hình rất lộ */
     /* độ hiện của xe là hàm liên tục của thời gian và vị trí: hiện dần ở hai đầu khoảng thời gian có mặt, ở mép tầm nhìn 240 m, và khi rời vùng chồng lên xe mình (vị trí chồng là sai số ước lượng) */
-    let al = sstep(r.t0 - pre, r.t0 - pre + FD, tv) * (1 - sstep(r.t1 + post - FD, r.t1 + post, tv)) * (1 - sstep(215, 240, Math.abs(s - sEgo))) * sstep(2, 14, s) * (1 - sstep(S_END - 14, S_END - 2, s)) * Math.max(sstep(2.0, 2.7, Math.abs(lt)), sstep(r.veh.L / 2 + 2.8, r.veh.L / 2 + 6.5, Math.abs(sc - sEgo)));
+    let al = sstep(r.t0 - pre, r.t0 - pre + FD, tv) * (1 - sstep(r.t1 + post - FD, r.t1 + post, tv)) * (1 - sstep(215, 240, Math.abs(s - sEgo))) * sstep(S_A, S_A + 15, s) * (1 - sstep(S_END - 15, S_END, s)) * Math.max(sstep(2.0, 2.7, Math.abs(lt)), sstep(r.veh.L / 2 + 2.8, r.veh.L / 2 + 6.5, Math.abs(sc - sEgo)));
     g.position.set(c.x - hd.z * lt, groundY(tt), c.z + hd.x * lt); const vs = (vehS(r, tv + 0.2) - vehS(r, tv - 0.2)) / 0.4, vl = clamp((vehLat(r, tv + 0.2) - vehLat(r, tv - 0.2)) / 0.4, -0.12 * Math.abs(vs), 0.12 * Math.abs(vs)), vx = hd.x * vs - hd.z * vl, vz = hd.z * vs + hd.x * vl, yaw = Math.abs(vs) > 1 ? Math.atan2(-vx, -vz) : Math.atan2(-hd.x * dir, -hd.z * dir);   /* mũi xe theo vectơ vận tốc: khi chuyển làn xe chếch đi vài độ thay vì trượt ngang */
     g.rotation.set(0, yaw, 0, 'YXZ'); g.scale.setScalar(1 / SCALE); updSunShadow(r.veh.sun, yaw);
-    if (cp) { const dc = g.position.clone().sub(camera.position), dl = dc.length(); al *= Math.max(sstep(0.4, 2.2, dc.dot(camFwd.set(0, 0, -1).applyQuaternion(camera.quaternion))), sstep(7, 10, dl)); } vehFade(r.veh, al);
-    for (const w of r.veh.wheels) w.rotation.x = -(dir * s) / r.veh.R; } }
+    if (cp) { const dc = g.position.clone().sub(camera.position), dl = dc.length(); al *= Math.max(sstep(0.4, 2.2, dc.dot(camFwd.set(0, 0, -1).applyQuaternion(camera.quaternion))), sstep(7, 10, dl)); } r._al = al; r._s = sc; r._lt = lt; LIVE.push(r); }
+  /* hai xe chồng lên nhau (sai số ước lượng, hay một xe bị nhận hai lần): xe ít lần nhận dạng hơn mờ đi theo mức chồng, liên tục, không bật tắt */
+  for (const a of LIVE) for (const b of LIVE) { if (a === b || a.n > b.n || (a.n === b.n && a.id > b.id)) continue; const k = sstep(0, 1.5, (a.veh.L + b.veh.L) / 2 - Math.abs(a._s - b._s)) * (1 - sstep(1.5, 2.2, Math.abs(a._lt - b._lt))); if (k > 0) a._al *= 1 - k; }
+  for (const r of LIVE) { vehFade(r.veh, r._al); for (const w of r.veh.wheels) w.rotation.x = -((r.dir === 'O' ? -1 : 1) * r._s) / r.veh.R; } }
 if (CASE.forest === false) $('bw').hidden = true;   /* ca không có rừng sinh bù: bỏ nút bật tắt */
 let wallsUser = Q.get('w') === '1' || (Q.get('w') !== '0' && CASE.forest !== false); walls.visible = wallsUser; $('bw').setAttribute('aria-pressed', String(wallsUser)); $('bw').onclick = () => { wallsUser = !wallsUser; walls.visible = wallsUser; $('bw').setAttribute('aria-pressed', String(wallsUser)); };
 
@@ -585,11 +637,11 @@ const mc = $('mc').getContext('2d'), JX = P[Math.min(188, P.length - 1)];
 function drawMini(t, cp, hd) { const W = 312, k = 1.15; mc.setTransform(1, 0, 0, 1, 0, 0); mc.fillStyle = 'rgba(14,17,21,.9)'; mc.fillRect(0, 0, W, W);
   const ang = Math.atan2(hd.x, -hd.z); mc.translate(W / 2, W * 0.62); mc.rotate(-ang); mc.scale(k, k); mc.translate(-cp.x, -cp.z);
   mc.lineCap = 'round'; mc.lineJoin = 'round'; mc.strokeStyle = 'rgba(255,255,255,.4)'; mc.lineWidth = 14; mc.beginPath(); P.forEach((p, i) => i ? mc.lineTo(p.x, p.z) : mc.moveTo(p.x, p.z)); mc.stroke();
-  mc.strokeStyle = '#6fe3ff'; mc.lineWidth = 4; mc.beginPath(); const i0 = Math.floor(t * FPS); for (let i = i0; i < P.length; i++) i === i0 ? mc.moveTo(cp.x, cp.z) : mc.lineTo(P[i].x, P[i].z); mc.stroke();
+  mc.strokeStyle = '#6fe3ff'; mc.lineWidth = 4; mc.beginPath(); const i0 = clamp(Math.floor(t * FPS), 0, P.length - 1); for (let i = i0; i < P.length; i++) i === i0 ? mc.moveTo(cp.x, cp.z) : mc.lineTo(P[i].x, P[i].z); mc.stroke();
   mc.setTransform(1, 0, 0, 1, 0, 0); mc.translate(W / 2, W * 0.62); mc.fillStyle = '#fff'; mc.beginPath(); mc.moveTo(0, -11); mc.lineTo(7.5, 8); mc.lineTo(0, 4); mc.lineTo(-7.5, 8); mc.closePath(); mc.fill(); }
 
 // ── Kịch bản trình diễn: các cảnh máy nối nhau, chỉ đi qua góc nhìn đã kiểm là sạch ──
-const RATE = 1.0, T0 = 1.6, SHOW_LEN = Math.min(48, LEN - 1.4 - T0);   /* video ngắn (ca 04: 30 s): phần trình diễn co lại vừa độ dài video, các cảnh sau cảnh đầu co theo */
+const RATE = 1.0, T0 = 0, SHOW_LEN = Math.min(48, LEN + 2.0 + 4.6);   /* trọn video: 2 s tấm tên (t < 0, phần kéo dài, phủ màn) → t = 0 … LEN rõ hoàn toàn → 4,6 s màn kết (t > LEN) */   /* video ngắn (ca 04: 30 s): phần trình diễn co lại vừa độ dài video, các cảnh sau cảnh đầu co theo */
 const SHOTS = [ // [bắt đầu (giây), lùi, cao, lệch ngang, nhìn xa phía trước, góc mở, lời dẫn, tên chương, số liệu]
   [0.0, 0, 0, 0, 0, 0, `Một video hành trình. Một camera. ${Math.round(LEN)} giây.`, 'Đầu vào', null],
   [4.6, 6.6, 2.3, 0.0, 9, 56, CASE.rebuild_caption || 'Cao tốc được dựng lại thành không gian 3D', 'Dựng lại', [[400, 'khung hình'], [0, 'nghìn điểm 3D'], [0, 'mét cao tốc']]],
@@ -600,7 +652,7 @@ const SHOTS = [ // [bắt đầu (giây), lùi, cao, lệch ngang, nhìn xa phí
   [SHOW_LEN, 6.2, 2.2, -0.5, 7, 56, '', '', null]];
 if (SHOW_LEN < 48) for (const q of SHOTS.slice(2)) q[0] = 4.6 + (q[0] - 4.6) * (SHOW_LEN - 4.6) / 43.4;
 SHOTS[1][8][0][0] = F.length; if (CASE.forest === false) SHOTS[4].splice(6, 3, CASE.side_caption || 'Hai bên đường: nhà, cây, cột điện đều dựng lại từ chính video', 'Hai bên', null);   /* ca không có rừng sinh bù */
-const T_IN = 1.1, T_OUT = 4.6;                       // 0–1,1 s: tấm tên; tới 4,6 s: video thật giữa màn hình rồi camera lùi ra
+const T_IN = 2.0, T_OUT = 4.6;                       // 0–1,1 s: tấm tên; tới 4,6 s: video thật giữa màn hình rồi camera lùi ra
 SHOTS[1][8][1][0] = A.points_k ?? 0; SHOTS[1][8][2][0] = Math.round(A.length_m); if (HJ && CASE.forest !== false) SHOTS[4][8] = [[NTREE, 'cây cao su'], [Math.round(HJ.edge_m), 'mét bìa rừng đo được']];
 let SPLIT = false, NOVID = false; const SV = $('sv'), SVC = $('svc').getContext('2d');
 // media.json: {"video": "real.mp4"} khi có video gốc đặt cạnh trang; {"video": null} thì nửa trên dùng các tờ khung hình nhỏ (src_*.jpg) đã có sẵn
@@ -613,7 +665,8 @@ function setSplit(on) { SPLIT = on; document.body.classList.toggle('split', on);
 // giữ video gốc khớp thời điểm của cảnh dựng: lệch ít thì nhích tốc độ phát, lệch nhiều (chuyển chương, quay vòng) thì tua thẳng
 let svaT = 0; const svaC = $('sva').getContext('2d');
 function syncVid(t) { if (NOVID) { drawPip(t, false); SVC.drawImage($('pc'), 0, 0); return; } const nw = performance.now(); if (nw - svaT > 300 && SV.readyState >= 2) { svaT = nw; svaC.drawImage(SV, 0, 0, 48, 27); }   /* nền hai bên video: chính khung hình đó, làm mờ, thay cho dải đen */
-  if (!SV.src || SV.readyState < 1) return; const d = t - SV.currentTime;
+  if (!SV.src || SV.readyState < 1) return; t = clamp(t, 0, LEN); const d = t - SV.currentTime;   /* ngoài hai đầu video (phần kéo dài): giữ khung đầu/cuối */
+  if (t <= 0 || t >= LEN) { if (!SV.paused) SV.pause(); if (Math.abs(d) > 0.04 && !SV.seeking) SV.currentTime = t; return; }
   if (hold) { if (!SV.paused) SV.pause(); if (Math.abs(d) > 0.04 && !SV.seeking) SV.currentTime = t; return; }
   if (SV.paused) SV.play().catch(() => {}); if (Math.abs(d) > 0.35) { if (!SV.seeking) SV.currentTime = t; SV.playbackRate = RATE; } else SV.playbackRate = clamp(RATE + d * 0.8, 0.5, 2); }
 let CMP = Q.get('cmp') === null ? null : +Q.get('cmp'); if (CMP !== null) { document.body.classList.add('cmp'); canvas.style.filter = 'none'; }
@@ -651,16 +704,16 @@ const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), mm = new THREE.M
 function chaseCam(cp, hd, back, hgt, lat, look) { const af = clamp(1.15 / camera.aspect, 1, 1.8); back *= af; hgt *= 1 + 0.3 * (af - 1); lat /= af; const right = new THREE.Vector3().crossVectors(hd, UPY), p = cp.clone().addScaledVector(hd, -back).addScaledVector(right, lat); p.y = cp.y + hgt; const tg = cp.clone().addScaledVector(hd, look).setY(cp.y + 1.05); mm.lookAt(p, tg, UPY); return { p, q: new THREE.Quaternion().setFromRotationMatrix(mm) }; }
 function frame(dt, now) {
   let t, kOrig = 0, fov = 56, cam, carA = 1, R = BR, rt = 1;
-  if (mode === 'show') { if (!hold) tau += dt; if (tau >= SHOW_LEN) { tau = 0; } t = T0 + tau * RATE;
+  if (mode === 'show') { if (!hold) tau += dt; if (tau >= SHOW_LEN) { tau = 0; } t = tau * RATE - T_IN;
     let i = 0; while (i < SHOTS.length - 2 && tau >= SHOTS[i + 1][0]) i++; const s = SHOTS[Math.max(i, 1)], pv = SHOTS[Math.max(i - 1, 1)], k = i <= 1 ? 1 : sstep(s[0], s[0] + 2.6, tau), L = (a, b) => mix(a, b, k); const inShot = tau > T_IN + 0.3 && tau < SHOTS[i][0] + 6.4 && tau < SHOW_LEN - 1; const before = i === 4 && tau < SHOTS[4][0] + 3.4; walls.visible = wallsUser && (Q.get('forest') === '0' ? i === 4 && !before : !(i === 4 && before)); setCap(inShot ? (before ? 'Trước: sau bìa rừng camera không thấy gì' : SHOTS[i][6]) : '', `0${i + 1} · ${SHOTS[i][7]}` + (i === 4 ? (before ? ' · trước' : ' · sau') : '')); setStats(tau > SHOTS[i][0] + (i === 4 ? 3.8 : 0.9) && tau < SHOTS[i][0] + (i === 4 ? 8.6 : 6.4) ? SHOTS[i][8] : null, now);
     document.querySelectorAll('#chap b').forEach((b2, j) => { const a0 = SHOTS[j][0], a1 = SHOTS[j + 1][0]; b2.style.width = clamp((tau - a0) / (a1 - a0), 0, 1) * 100 + '%'; });
-    const cp = posAt(t); cp.y = groundY(t); const hd = heading(t), sway = Math.sin(now * 0.00045) * 0.22, ch = chaseCam(cp, hd, L(pv[1], s[1]), L(pv[2], s[2]) + Math.sin(now * 0.0007) * 0.05, L(pv[3], s[3]) + sway, L(pv[4], s[4])); fov = L(pv[5], s[5]);
+    const cp = posAt(t); cp.y = groundY(t); const hd = heading(t), sway = Math.sin(t * 0.45) * 0.22, ch = chaseCam(cp, hd, L(pv[1], s[1]), L(pv[2], s[2]) + Math.sin(t * 0.7) * 0.05, L(pv[3], s[3]) + sway, L(pv[4], s[4])); fov = L(pv[5], s[5]);
     kOrig = 1 - sstep(T_OUT, T_OUT + 3.6, tau); const o = origPose(t); mm.lookAt(o.p, o.p.clone().add(o.fwd), o.up); qa.setFromRotationMatrix(mm); cam = { p: o.p.clone().lerp(ch.p, 1 - kOrig), q: qa.clone().slerp(ch.q, 1 - kOrig) }; cam.p.y += Math.sin(Math.PI * (1 - kOrig)) * 1.1;
     carA = sstep(4.9, 5.7, (1 - kOrig) * 6.4); R = mix(7, BR, sstep(T_OUT - 0.2, T_OUT + 4.6, tau)); if (tau < T_OUT - 0.2) R = BR; rt = sstep(T_OUT + 2.9, T_OUT + 5.4, tau);
     const rk = clamp((tau - (T_OUT - 0.2)) / 4.2, 0, 1); ring.material.opacity = rk > 0 && rk < 1 ? (1 - rk) * 0.85 : 0; ring.scale.setScalar(mix(4, 52, rk)); ring.position.set(cp.x, cp.y + 0.09, cp.z);
-    const T_END = SHOW_LEN - 4.6, ending = tau > T_END; $('fade').style.opacity = ending || tau < T_IN ? 1 : 0; if (ending !== endNow && (ending || tau > 0.02)) { endNow = ending; $('th').textContent = ending ? 'Một video. Một cung cao tốc.' : 'Reality View'; $('tp').textContent = ending ? 'Bước kế tiếp: nhiều camera · cả tuyến · sắc nét hơn' : CASE.name + ' · dựng lại từ một video'; }
-    $('title').classList.toggle('on', (tau < T_IN - 0.15 && tau > 0.02) || (tau > T_END + 0.7 && tau < SHOW_LEN - 0.5)); $('pip').style.opacity = tau < T_IN - 0.1 || ending ? 0 : 1; for (const id of ['dash', 'mini', 'chap', 'tagv', 'fps']) $(id).style.opacity = ending ? 0 : 1; shotIdx = i; $('tagv').textContent = kOrig > 0.5 ? 'Dựng lại · đúng góc camera gốc' : 'Camera ảo' + ($('bt2').getAttribute('aria-pressed') === 'true' ? ' · xe thật từ video' : '');
-    } else { if (!hold) tPath += dt * RATE; if (tPath > LEN - 4) { tPath = 3; LOOPN++; } LOOPF = !hold && (tPath > LEN - 4 - 0.75 * RATE || LOOPN > 0 && tPath < 3 + 0.2 * RATE); t = tPath; const cp = posAt(t); cp.y = groundY(t); const ek = 1 - Math.exp(-dt * 7); drive.yaw += (drive.ty - drive.yaw) * ek; drive.h += (drive.th - drive.h) * ek; drive.dist += (drive.td - drive.dist) * ek;
+    const T_END = SHOW_LEN - 4.6, ending = tau > T_END; $('fade').style.opacity = ending || tau < T_IN - 0.75 ? 1 : 0;   /* màn tối tan hết (0,7 s) trước t = 0 và chỉ phủ lại sau t = LEN */ if (ending !== endNow && (ending || tau > 0.02)) { endNow = ending; $('th').textContent = ending ? 'Một video. Một cung cao tốc.' : 'Reality View'; $('tp').textContent = ending ? 'Bước kế tiếp: nhiều camera · cả tuyến · sắc nét hơn' : CASE.name + ' · dựng lại từ một video'; }
+    $('title').classList.toggle('on', (tau < T_IN - 0.8 && tau > 0.02) || (tau > T_END + 0.7 && tau < SHOW_LEN - 0.5)); $('pip').style.opacity = tau < T_IN - 0.1 || ending ? 0 : 1; for (const id of ['dash', 'mini', 'chap', 'tagv', 'fps']) $(id).style.opacity = ending ? 0 : 1; shotIdx = i; $('tagv').textContent = kOrig > 0.5 ? 'Dựng lại · đúng góc camera gốc' : 'Camera ảo' + ($('bt2').getAttribute('aria-pressed') === 'true' ? ' · xe thật từ video' : '');
+    } else { if (!hold) tPath += dt * RATE; if (!hold && tPath > LEN + 0.9) { tPath = -0.9; LOOPN++; }   /* vòng lặp trọn video; hold=1 (đo, kết xuất) không quay vòng. Chỗ nối và màn sương 0,7 s nằm trong phần kéo dài ngoài [0, LEN] */ LOOPF = !hold && (tPath > LEN + 0.9 - 0.75 * RATE || LOOPN > 0 && tPath < -0.9 + 0.2 * RATE); t = tPath; const cp = posAt(t); cp.y = groundY(t); const ek = 1 - Math.exp(-dt * 7); drive.yaw += (drive.ty - drive.yaw) * ek; drive.h += (drive.th - drive.h) * ek; drive.dist += (drive.td - drive.dist) * ek;
     const hd = heading(t), hv = heading(t).applyAxisAngle(UPY, drive.yaw), up01 = sstep(3.5, 9, drive.h);
     // quỹ đạo quanh xe: kéo ngang xoay đủ 360°, kéo dọc đổi độ cao từ sát đường tới nhìn từ trên xuống; càng lên cao camera càng nhìn thẳng vào xe
     const af = clamp(1.15 / camera.aspect, 1, 1.8), p = cp.clone().addScaledVector(hv, -drive.dist * af); p.y = cp.y + drive.h * (1 + 0.3 * (af - 1)); mm.lookAt(p, cp.clone().addScaledVector(hd, 5 * Math.max(Math.cos(drive.yaw), 0) * (1 - up01)).setY(cp.y + 1.05), UPY); hiK = up01; walls.visible = wallsUser;   /* ở tầm đường, khối nhà dựng bù làm giảm độ giống video (đã đo) nên chỉ hiện khi camera lên cao */ cam = { p, q: new THREE.Quaternion().setFromRotationMatrix(mm) };
@@ -669,10 +722,11 @@ function frame(dt, now) {
   const cp = posAt(t); cp.y = groundY(t); const hd = heading(t);
   camera.position.copy(cam.p); camera.quaternion.copy(cam.q); setProj(kOrig, fov); lensShift((1 - kOrig) * (mode === 'drive' ? 1 - hiK : 1));
   // xe: bám đường, nghiêng nhẹ khi vào cua, bánh quay theo tốc độ, đèn phanh sáng khi giảm tốc
-  const spd = speedAt(t) * RATE, acc = (spd - prevSpd) / Math.max(dt, 1e-3); prevSpd = mix(prevSpd, spd, 0.2); brake = mix(brake, acc < -0.25 ? 1 : 0, 0.08);
-  const turn = prevHd ? Math.asin(clamp(prevHd.x * hd.z - prevHd.z * hd.x, -1, 1)) / Math.max(dt, 1e-3) : 0; prevHd = hd.clone(); roll = mix(roll, clamp(turn * 0.35, -0.035, 0.035), 0.05);
-  car.position.copy(cp); car.rotation.set(0, Math.atan2(-hd.x, -hd.z), roll, 'YXZ'); if (EGOWANT && !EGOSUN) EGOSUN = sunShadow(car, 1.9, 4.6, 1.15); updSunShadow(EGOSUN, car.rotation.y); car.position.y = cp.y + Math.sin(now * 0.006) * 0.004; car.visible = carA > 0.02; car.scale.setScalar(mix(0.92, 1, carA) / SCALE);
-  wheelAng -= spd * dt / 0.345; for (const w of wheels) w.rotation.x = wheelAng; for (const w of wheels2) w.rotation.x = wheelAng; for (const mt of tailMats2) mt.emissiveIntensity = 1.6 + brake * 4; tailMat.emissiveIntensity = 1.5 + brake * 3.5; glow.material.opacity = 0.1 + brake * 0.4;
+  /* tốc độ, đèn phanh, độ nghiêng khi vào cua, góc bánh: tính thẳng từ t (trước đây trộn dần theo từng khung nên phụ thuộc nhịp màn hình và không tất định khi kết xuất) */
+  const spd = speedAt(t) * RATE, acc = (speedAt(t + 0.35) - speedAt(t - 0.35)) / 0.7; brake = clamp((-acc - 0.2) / 0.35, 0, 1);
+  const h0 = heading(t - 0.25), h1 = heading(t + 0.25), turn = Math.asin(clamp(h0.x * h1.z - h0.z * h1.x, -1, 1)) / 0.5; roll = clamp(turn * 0.35, -0.035, 0.035);
+  car.position.copy(cp); car.rotation.set(0, Math.atan2(-hd.x, -hd.z), roll, 'YXZ'); if (EGOWANT && !EGOSUN) EGOSUN = sunShadow(car, 1.9, 4.6, 1.15); updSunShadow(EGOSUN, car.rotation.y); car.position.y = cp.y + Math.sin(t * 6) * 0.004; car.visible = carA > 0.02; car.scale.setScalar(mix(0.92, 1, carA) / SCALE);
+  wheelAng = -arcAtT(t) * SCALE / 0.345; for (const w of wheels) w.rotation.x = wheelAng; for (const w of wheels2) w.rotation.x = wheelAng; for (const mt of tailMats2) mt.emissiveIntensity = 1.6 + brake * 4; tailMat.emissiveIntensity = 1.5 + brake * 3.5; glow.material.opacity = 0.1 + brake * 0.4;
   { const lead = mode === 'show' ? 12 * sstep(T_OUT + 1, T_OUT + 5, tau) : 12, bc = posAt(t + lead / Math.max(speedAt(t), 2)); bubble.position.set(bc.x, cp.y + 1.2, bc.z); } bubble.radius = R + (R > 40 ? 12 : 0) + (mode === 'drive' ? 44 * hiK : 0); { const hk = mode === 'drive' ? hiK : 0; topBox.position.set(cp.x, cp.y + mix(140, 5.0, sstep(0.05, 0.9, hk)) + 40, cp.z); topBox.updateMatrixWorld(true); } scene.fog.near = 110 + 70 * (mode === 'drive' ? hiK : 0); scene.fog.far = 260 + 150 * (mode === 'drive' ? hiK : 0); bubble.updateMatrixWorld(true); sky.position.copy(camera.position); { let gm = cp.y; for (let q = -6; q <= 10; q++) gm = Math.min(gm, groundY(t + q)); gnd.position.set(cp.x, gm - 0.6, cp.z); }   /* tuyến lên xuống vài mét: nền phẳng đặt dưới điểm thấp nhất quanh xe để không cắt qua mặt đường */ gndU.car.value.copy(bubble.position); gndU.R.value = bubble.radius; if (roadU) { roadU.car.value.copy(bubble.position); roadU.R.value = bubble.radius; } updTraffic(dt, t, cp, carA);
   if (walls.visible) { const chH = camera.position.y - cp.y; updForest(arcAtT(t), false, wideW ? chH > 3.6 : chH > 4.6);   /* camera thấp: rừng thật dựng từ video che gần hết cây sinh ra, chỉ cần cây 3D ở quãng gần; camera cao mới mở rộng */ for (const tv of treeVar) tv.tr.update(now * 0.001); }
   updRoute(t); route.material.uniforms.t.value = now * 0.001; route.material.uniforms.a.value = rt * (mode === 'show' ? 1 : 1);
@@ -783,7 +837,7 @@ async function runBench() { if (BENCHING) return; BENCHING = true; renderer.setP
   console.log('BENCH ' + JSON.stringify(window.__bench)); setHold(false); BENCHING = false; }
 addEventListener('keydown', e => { if (e.code === 'KeyB') runBench(); }); $('bench').onclick = () => { $('bench').hidden = true; };
 if (Q.get('bench') === '1') setTimeout(runBench, 2500);
-window.__rv = { postObj: post, set post(v) { POSTON = v; }, set cmp(v) { CMP = v; },  set tau(v) { tau = v; }, get tau() { return tau; }, set t(v) { tPath = v; }, get t() { return tPath; }, setMode, drive, bubble, edit }; if (CASE.preload !== false && RJ && REAL.length && $('bt2')) { try { $('lt').textContent = 'ĐANG NẠP XE VÀ LÀM NÓNG'; for (const r of REAL) if (!r.veh) { r.veh = buildVeh(r); traffic.add(r.veh.g); }
+window.__rv = { postObj: post, set post(v) { POSTON = v; }, set cmp(v) { CMP = v; },  set tau(v) { tau = v; }, get tau() { return tau; }, set t(v) { tPath = v; }, get t() { return tPath; }, get len() { return LEN; }, setMode, drive, bubble, edit }; if (CASE.preload !== false && RJ && REAL.length && $('bt2')) { try { $('lt').textContent = 'ĐANG NẠP XE VÀ LÀM NÓNG'; for (const r of REAL) if (!r.veh) { r.veh = buildVeh(r); traffic.add(r.veh.g); }
   await Promise.race([Promise.all(REAL.map(r => r.veh.ready)), new Promise(r => setTimeout(r, 25000))]); const tv0 = traffic.visible; traffic.visible = true; for (const r of REAL) { r.veh.g.visible = true; r.veh.fa = -1; }
   scene.traverse(o => { if (!o.isMesh) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) { const tx = m[k] || (m.uniforms && m.uniforms[k] && m.uniforms[k].value); if (tx && tx.isTexture && tx.image && !tx.isVideoTexture) renderer.initTexture(tx); } });
   await renderer.compileAsync(scene, camera); traffic.visible = tv0; for (const r of REAL) vehFade(r.veh, 0); } catch (e) { console.warn('làm nóng không trọn', e); } }   /* mẫu xe, shader và ảnh mặt đường đều sẵn trên GPU trước khi chạy: không còn khựng lúc một xe hay một ô đường lần đầu vào khung hình */

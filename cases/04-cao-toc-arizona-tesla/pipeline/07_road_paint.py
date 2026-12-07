@@ -111,3 +111,29 @@ J['clean'] = True; json.dump(J, open('viewer/road.json', 'w'))
 json.dump(dict(n=len(lines), ds=1.0, lines=lines), open('viewer/paint.json', 'w'))
 cv2.imwrite('work/seg/paint_chk.jpg', np.vstack([cv2.resize(chk, (2400, 800), interpolation=cv2.INTER_AREA), cv2.resize(m, (2400, 800), interpolation=cv2.INTER_AREA)]).astype(np.uint8))
 print(len(lines), 'vạch →', 'viewer/paint.json', os.path.getsize('viewer/paint.json') // 1024, 'kB')
+
+# 4. dữ liệu cho phần mặt đường DỰNG BÙ ngoài hai đầu tuyến (trang xem kéo dài tim đường ra trước mét 0 và sau mét cuối):
+#    màu trung vị theo từng dải ngang 0,2 m của 55 m sát mỗi đầu (ảnh đã bỏ vạch), và các vạch sơn đi tới sát mỗi đầu (vị trí ngang, liền hay đứt, pha của vạch đứt)
+EXT = CFG.get('road_ext', {}); ext = dict(res=0.2, l0=float(J['l0']), sides={})
+for side, (a_, b_) in dict(start=EXT.get('start_win', [8, 63]), end=EXT.get('end_win', [-60, -5])).items():
+    a0, b0 = (a_, b_) if side == 'start' else (J['len'] + a_, J['len'] + b_)
+    blk = m[:, int(a0 / RES):int(b0 / RES)]; prof = np.median(blk.reshape(nl // 5, 5, -1, 3), axis=(1, 2))[::-1]   # hàng 0 = lat nhỏ nhất
+    lines_ = []
+    for L in lines:
+        lat = np.array(L['lat']); v = np.flatnonzero(lat < 90)
+        if not len(v) or L['s1'] - L['s0'] < EXT.get('min_len', 150): continue
+        if side == 'start' and L['s0'] > 25: continue
+        if side == 'end' and L['s1'] < J['len'] - 25: continue
+        sg = [q for q in L['seg'] if (q[0] < a0 + 120 if side == 'start' else q[1] > b0 - 120)]
+        dash = [q for q in sg if q[1] - q[0] < 4.5]; solid = sum(q[1] - q[0] for q in sg if q[1] - q[0] >= 4.5)
+        la = float(lat[v[0]] if side == 'start' else lat[v[-1]])
+        if len(dash) >= 3 and solid < 40:
+            cs = [(q[0] + q[1]) / 2 for q in dash]; per = float(np.median(np.diff(sorted(cs)))) if len(cs) > 2 else 12.19; per = per if 9 < per < 15 else 12.19
+            ref = cs[0] if side == 'start' else cs[-1]; lines_.append(dict(lat=round(la, 3), dash=1, phase=round(ref % per, 3), per=round(per, 3), len=3.05, hw=L['hw'], rgb=L['rgb']))
+        else: lines_.append(dict(lat=round(la, 3), dash=0, hw=L['hw'], rgb=L['rgb']))
+    for lt0, lt1 in EXT.get(side + '_flat', []):   # dải ngang mà 55 m sát đầu tuyến bị xe che hay tô lấp (màu lạ): thay bằng màu nhựa trung vị của các làn, sáng hơn 8 %
+        lr = J['l0'] + (np.arange(len(prof)) + 0.5) * 0.2; ref = np.median(prof[(lr > -12) & (lr < 8)], 0) * 1.08; prof[(lr > lt0) & (lr < lt1)] = ref
+    for x in EXT.get(side + '_extra', []): lines_.append(dict(dash=0, hw=0.1, rgb=[0.7, 0.68, 0.64], **x))
+    ext['sides'][side] = dict(prof=(prof[..., ::-1] / 255).round(4).tolist(), lines=lines_)
+    print('đầu' if side == 'start' else 'cuối', 'tuyến:', len(lines_), 'vạch', [(q['lat'], 'đứt' if q['dash'] else 'liền') for q in lines_])
+json.dump(ext, open('viewer/road_ext.json', 'w'))

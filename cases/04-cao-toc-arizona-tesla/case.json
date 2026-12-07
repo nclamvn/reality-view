@@ -144,5 +144,10 @@
  "road_band_fixed": [
   -15.8,
   15.8
- ]
+ ],
+ "ego": "c",
+ "ego_paint": "white",
+ "semi_min_h": 3.5,
+ "lat_edge": true,
+ "veh_rear_ref": true
 }

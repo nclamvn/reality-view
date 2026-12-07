@@ -247,9 +247,9 @@ const SPEC_C = { len: 4.5, squeezeTo: 2.0, wheels: [['WheelFrontL', 1], ['WheelF
 const aoTex = new THREE.TextureLoader().load('ferrari_ao.png');
 const carsReady = Promise.all([
   gl2.loadAsync('ferrari.wasm').then(g => { CAR_TPL.f = prepCar(g.scene, SPEC_F); const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.655 * 4 * 0.98, 1.3 * 4 * 0.98), new THREE.MeshBasicMaterial({ map: aoTex, blending: THREE.MultiplyBlending, toneMapped: false, transparent: true, premultipliedAlpha: true, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.01; sh.renderOrder = 4; CAR_TPL.f.add(sh); }),
-  CASE.veh === false ? gl2.loadAsync('car.wasm').then(g => { CAR_TPL.c = prepCar(g.scene, SPEC_C); }) : null]).catch(e => console.warn('không nạp được mẫu xe', e));
-carsReady.then(() => { if (Q.get('car') === '0' || !CAR_TPL.f) return; const P0 = { graphite: 0x3a3f46, white: 0xdfe2e6, red: 0x9e0f16, black: 0x101114, blue: 0x1d3c78, yellow: 0xd9a514 }[Q.get('paint') || 'graphite'] ?? 0x3a3f46;
-  const e = cloneCar(CAR_TPL.f, P0); for (const w of e.wheels) wheels2.push(w); for (const t of e.tails) tailMats2.push(t);
+  CASE.veh === false || CASE.ego === 'c' ? gl2.loadAsync('car.wasm').then(g => { CAR_TPL.c = prepCar(g.scene, SPEC_C); }) : null]).catch(e => console.warn('không nạp được mẫu xe', e));
+carsReady.then(() => { if (Q.get('car') === '0' || !CAR_TPL.f) return; const P0 = { graphite: 0x3a3f46, white: 0xdfe2e6, red: 0x9e0f16, black: 0x101114, blue: 0x1d3c78, yellow: 0xd9a514 }[Q.get('paint') || CASE.ego_paint || 'graphite'] ?? 0x3a3f46;
+  const EGO = CASE.ego === 'c' && CAR_TPL.c;   /* case.json ego='c': xe chính là mẫu sedan car.wasm thay cho mẫu thể thao (ca 04) */ const e = cloneCar(EGO ? CAR_TPL.c : CAR_TPL.f, P0); if (EGO) { const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 5.6), shM); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.renderOrder = 5; e.g.add(sh); } for (const w of e.wheels) wheels2.push(w); for (const t of e.tails) tailMats2.push(t);
   for (const o of [...car.children]) if (!(o.material && o.material.transparent && o.material.depthWrite === false)) o.visible = false;   // ẩn xe hình khối, giữ quầng đèn
   car.add(e.g); carReal = e.g; console.log('xe thật đã nạp', CAR_TPL.f.userData.size.toArray().map(v => v.toFixed(2))); });
 
@@ -407,7 +407,7 @@ function mkTruck(boxRGB, bus) { const g = new THREE.Group(), std = (c, o = {}) =
   const gW = new THREE.CylinderGeometry(0.52, 0.52, 0.36, 22); gW.rotateZ(Math.PI / 2); const gR = new THREE.CylinderGeometry(0.3, 0.3, 0.38, 14); gR.rotateZ(Math.PI / 2); const wheels = [];
   for (const z of [zc + 0.1, L / 2 - 3.0, L / 2 - 1.7]) for (const x of [-1.07, 1.07]) { const w = new THREE.Group(); w.add(new THREE.Mesh(gW, dk), new THREE.Mesh(gR, chrome)); w.position.set(x, 0.52, z); g.add(w); wheels.push(w); B(0.5, 0.06, 1.1, dk, x * 1.02, 1.1, z); }
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(3.4, L + 1.6), shM); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; sh.renderOrder = 5; g.add(sh); return { g, wheels, tails: [tail], sigs: [sig], L, R: 0.52 }; }
-const VJ = await fetch('vehicles.json').then(r => r.json()).catch(() => ({ tracks: [] })), REAL = VJ.tracks;
+const VJ = await fetch('vehicles.json').then(r => r.json()).catch(() => ({ tracks: [] })), REAL = VJ.tracks; if (new URLSearchParams(location.search).get('dbg')) window.RV_REAL = REAL;
 // ── Xe giao thông thật: mẫu xe phổ thông (sedan, SUV, hatchback, bán tải, xe tải thùng, xe buýt; CC BY 4.0, tác giả trong veh/credits.json).
 // Chọn mẫu theo loại xe và mã vết (cố định giữa các lần xem), dài đúng cỡ thật, sơn thân theo màu đo trong video nếu thân xe không dán ảnh. case.json veh=false: dùng xe cũ.
 const VEH_SPEC = { car: [['sedan', 4.6], ['suv2', 4.48], ['sedan2', 4.6], ['suv', 4.35], ['hatch', 4.0], ['pickup2', 5.4], ['sedan', 4.6], ['pickup', 5.3], ['suv2', 4.48]], truck: [['boxtruck', 6.8], ['boxtruck2', 6.2]], bus: [['bus', 10.5]] };
@@ -418,7 +418,26 @@ const loadVeh = n => vehCache[n] ??= gl2.loadAsync(`veh/${n}.wasm`)   /* .glb ma
   let paint = null, best = 0; for (const [mt, a] of area) { const lum = mt.color ? mt.color.r + mt.color.g + mt.color.b : 0; if (mt.transparent || mt.opacity < 0.95 || mt.map || lum < 0.15) continue; if (a > best) { best = a; paint = mt; } }   /* thân xe: vật liệu không dán ảnh, không trong suốt, phủ nhiều tam giác nhất */
   return { tpl: inner, len: Math.max(s.x, s.z), paint }; }).catch(e => { console.warn('không nạp được mẫu xe', n, e); return null; });
 function hashId(x) { let h = Math.imul(x | 0, 2654435761) >>> 0; h = (h ^ (h >>> 15)) >>> 0; return h; }
-function buildVeh(r) { if (CASE.veh === false) return buildVehOld(r);
+/* Xe đầu kéo kiểu Mỹ với rơ-moóc thùng 16 m (ca 04: xe tải dài chạy kèm bên phải suốt 15 giây; mẫu xe tải thùng 7 m không thay được). Dựng bằng khối, gốc ở giữa chiều dài, mũi xe về −z */
+function mkSemi(rgb) { const g = new THREE.Group(), std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.15, ...o }), TL = 16.2, L = 21.6, z0 = -L / 2, zt = L / 2 - TL / 2;
+  const cab = std(0x1f4f8f, { roughness: 0.32, metalness: 0.35 }), dk = std(0x17191c, { roughness: 0.85 }), glass = std(0x1b242c, { roughness: 0.08, metalness: 0.7 }), chrome = std(0xb8bcc2, { metalness: 0.9, roughness: 0.25 });
+  const box = std(0xe9eaec, { roughness: 0.6, map: ribTex.clone() }); if (rgb) box.color.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace); box.map.repeat.set(TL / 2, 1); box.map.needsUpdate = true;
+  const B = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
+  B(2.2, 1.15, 2.3, cab, 0, 1.55, z0 + 1.25); B(2.0, 0.9, 0.06, chrome, 0, 1.5, z0 + 0.08); B(2.5, 0.34, 0.3, chrome, 0, 0.72, z0 + 0.1);                                  // nắp máy, mặt ca-lăng, cản trước
+  B(2.45, 2.25, 2.0, cab, 0, 2.3, z0 + 3.35); B(2.2, 0.9, 0.05, glass, 0, 2.85, z0 + 2.33); B(0.05, 0.75, 1.0, glass, -1.24, 2.8, z0 + 3.0); B(0.05, 0.75, 1.0, glass, 1.24, 2.8, z0 + 3.0);   // buồng lái, kính
+  B(2.5, 2.9, 1.9, cab, 0, 2.65, z0 + 5.25); B(2.4, 0.5, 1.6, cab, 0, 4.0, z0 + 4.6);                                                                                      // khoang ngủ, chụp gió
+  for (const x of [-1.36, 1.36]) { B(0.12, 0.42, 0.22, dk, x, 2.7, z0 + 2.45); B(0.16, 3.0, 0.16, chrome, x * 0.86, 2.6, z0 + 6.3); }                                        // gương, ống xả
+  B(1.1, 0.3, 7.4, dk, 0, 0.95, z0 + 4.6); B(0.32, 0.18, 0.05, new THREE.MeshBasicMaterial({ color: 0xfff6dc }), -0.9, 1.25, z0 + 0.06); B(0.32, 0.18, 0.05, new THREE.MeshBasicMaterial({ color: 0xfff6dc }), 0.9, 1.25, z0 + 0.06);
+  B(2.6, 2.9, TL, box, 0, 2.62, zt); B(2.62, 0.07, TL, chrome, 0, 4.09, zt); B(2.62, 0.07, TL, chrome, 0, 1.15, zt); B(1.0, 0.3, TL - 3, dk, 0, 0.98, zt + 1.2);          // thùng rơ-moóc, nẹp, sắt-xi
+  B(0.04, 2.7, 0.04, dk, 0, 2.62, L / 2 + 0.01); B(2.3, 0.12, 0.1, dk, 0, 0.62, L / 2 - 0.1); for (const x of [-0.9, 0.9]) B(0.1, 0.6, 0.1, dk, x, 0.88, L / 2 - 0.1);          // khe cửa sau, thanh chắn gầm
+  for (const x of [-0.5, 0.5]) B(0.12, 1.0, 0.12, dk, x, 0.6, zt - TL / 2 + 2.6);                                                                                           // chân chống
+  const tail = new THREE.MeshStandardMaterial({ color: 0x3a0503, emissive: 0xff2010, emissiveIntensity: 1.2 }); B(0.34, 0.14, 0.04, tail, -1.0, 1.02, L / 2 + 0.02); B(0.34, 0.14, 0.04, tail, 1.0, 1.02, L / 2 + 0.02);
+  const sig = new THREE.MeshStandardMaterial({ color: 0x3a2203, emissive: 0xff9a1a, emissiveIntensity: 0 }); B(0.16, 0.12, 0.04, sig, -1.2, 1.02, L / 2 + 0.02); B(0.16, 0.12, 0.04, sig, 1.2, 1.02, L / 2 + 0.02);
+  const gW = new THREE.CylinderGeometry(0.52, 0.52, 0.6, 22); gW.rotateZ(Math.PI / 2); const gR = new THREE.CylinderGeometry(0.3, 0.3, 0.62, 14); gR.rotateZ(Math.PI / 2); const gS = new THREE.CylinderGeometry(0.52, 0.52, 0.34, 22); gS.rotateZ(Math.PI / 2); const wheels = [];
+  for (const [z, gg] of [[z0 + 1.35, gS], [z0 + 5.6, gW], [z0 + 6.9, gW], [L / 2 - 2.9, gW], [L / 2 - 1.6, gW]]) for (const x of [-1.0, 1.0]) { const w = new THREE.Group(); w.add(new THREE.Mesh(gg, dk), new THREE.Mesh(gR, chrome)); w.position.set(x, 0.52, z); g.add(w); wheels.push(w); }
+  for (const x of [-1.0, 1.0]) { B(0.62, 0.7, 0.04, dk, x, 0.62, L / 2 - 0.85); B(0.62, 0.6, 0.04, dk, x, 0.62, z0 + 7.65); }                                                 // chắn bùn
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(3.5, L + 1.6), shM); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; sh.renderOrder = 5; g.add(sh); return { g, wheels, tails: [tail], sigs: [sig], L, R: 0.52 }; }
+function buildVeh(r) { if (CASE.veh === false) return buildVehOld(r); if (r.kind === 'semi') return mkSemi(null);
   const list = VEH_SPEC[r.kind === 'bus' ? 'bus' : r.kind === 'car' ? 'car' : 'truck'], [n, L] = list[hashId(r.id) % list.length], g = new THREE.Group(), col = new THREE.Color().setRGB(r.rgb[0] / 255, r.rgb[1] / 255, r.rgb[2] / 255, THREE.SRGBColorSpace);
   loadVeh(n).then(t => { if (!t) return; const o = t.tpl.clone(true); o.scale.setScalar(L / t.len); if (t.paint) { const pm = t.paint.clone(); pm.color.copy(col); o.traverse(q => { if (q.isMesh && q.material === t.paint) q.material = pm; }); } g.add(o); });
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.3, L * 1.12), shM); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.renderOrder = 5; g.add(sh); return { g, wheels: [], tails: [], sigs: [], L, R: 0.34 }; }
@@ -433,7 +452,8 @@ function updTraffic(dt, t, cp, vis) { const on2 = $('bt2').getAttribute('aria-pr
   for (const r of REAL) { const s = vehS(r, tv), near = Math.abs(s - sEgo) < 240 && tv > r.t0 - 6 && tv < r.t1 + 6 && s > 2 && s < S_END - 2;
     if (!near) { if (r.veh) r.veh.g.visible = false; continue; }
     if (!r.veh) { r.veh = buildVeh(r); traffic.add(r.veh.g); }
-    const tt = tAtArc(s), c = posAt(tt), hd = heading(tt), dir = r.dir === 'O' ? -1 : 1, g = r.veh.g;
+    const dir = r.dir === 'O' ? -1 : 1, sc = s + (CASE.veh_rear_ref && !r.cref ? r.veh.L / 2 * dir : 0);   /* veh_rear_ref (ca 04): đáy hộp nhận dạng là đầu xe gần camera (đuôi xe cùng chiều, mũi xe ngược chiều), tâm mẫu xe phải lùi ra xa nửa chiều dài */
+    const tt = tAtArc(sc), c = posAt(tt), hd = heading(tt), g = r.veh.g;
     const lt = vehLat(r, tv); g.visible = true; g.position.set(c.x - hd.z * lt, groundY(tt), c.z + hd.x * lt); g.rotation.set(0, Math.atan2(-hd.x * dir, -hd.z * dir), 0, 'YXZ'); g.scale.setScalar(1 / SCALE);
     const dc = g.position.clone().sub(camera.position); if (dc.dot(camFwd.set(0, 0, -1).applyQuaternion(camera.quaternion)) < 0.4 && dc.length() < 7) g.visible = false;
     for (const w of r.veh.wheels) w.rotation.x = -(dir * s) / r.veh.R; } }

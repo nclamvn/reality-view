@@ -34,6 +34,11 @@ for i, fr in enumerate(T):
             sg_, lg, _ = to_road(Xg); zg = (Xg - P[i]) @ FW[i]
             if lw > MED + 0.3 and 2 < zg < 120: X = Xg                                # xe cùng phía dải phân cách: đáy hộp chạm đường thật
         s, lat, _ = to_road(X); hgt = (y1 - y0) * ((X - P[i]) @ FW[i]) / C['fy']
+        if CFG.get('lat_edge') and X is Xg:   # vị trí ngang theo mép ngoài của đuôi xe thay cho tâm hộp: xe lệch sang bên thì hộp gồm cả sườn xe chạy về điểm tụ, tâm hộp kéo xe về phía tim đường (xe tải bên phải đo ra 2,4 m, chạm vào xe mình)
+            clip = x0 <= 3 or x1 >= C['w'] - 3; side = 1 if x0 > C['cx'] else -1 if x1 < C['cx'] else 0
+            if clip and (x1 - x0) > 0.25 * C['w']: lat = np.nan   # hộp lớn bị mép khung cắt: không biết mép ngoài, bỏ số đo ngang của lần này
+            elif side and not clip:
+                xe = x1 if side > 0 else x0; re = FW[i] + RT[i] * (xe - C['cx']) / C['fx'] - UP[i] * (y1 - C['cy']) / C['fy']; Xe = P[i] + re * ((Xg - P[i])[1] / re[1]); lat = to_road(Xe)[1] - side * Wr / 2
         # giao của tia (qua tâm hộp, nằm ngang) với tim lòng đường chiều ngược lại (lệch −11,1 m): dùng cho xe bên kia dải phân cách
         so = None
         for zz in np.arange(5, 260, 1.0):
@@ -42,7 +47,7 @@ for i, fr in enumerate(T):
         EVI.setdefault(d['id'], []).append((i, d['b'], d['s'])); obs.setdefault(d['id'], []).append((i / FPS, s, lat, d['c'], d['s'], d['rgb'], hgt, zw, (X - P[i]) @ FW[i], sw, lw, so if so is not None else np.nan))
 LS = sorted([k * LW for k in range(-6, 7) if MED + 1.6 <= k * LW <= HI - 1.6] or [0.0], key=lambda x: (abs(x), x)); LO = [round(MED - 3.0, 2), round(MED - 6.6, 2)]; out = []   # làn mình trước, rồi làn trái, làn phải
 for tid, o in obs.items():
-    o = np.array([[a[0], a[1], a[2], a[6], a[8]] for a in o]); cls = [a[3] for a in obs[tid]]; rgb = np.median(np.array([a[5] for a in obs[tid] if sum(a[5])]), 0) if any(sum(a[5]) for a in obs[tid]) else np.array([180, 180, 180])
+    o = np.array([[a[0], a[1], a[2], a[6], a[8], a[10]] for a in o]); cls = [a[3] for a in obs[tid]]; rgb = np.median(np.array([a[5] for a in obs[tid] if sum(a[5])]), 0) if any(sum(a[5]) for a in obs[tid]) else np.array([180, 180, 180])
     if len(o) < 4: continue
     t, s, lat = o[:, 0], o[:, 1], o[:, 2]
     # xe bên kia dải phân cách: phần dưới bị dải bê tông che nên đáy hộp không phải chỗ bánh chạm đường. Nhận ra nhờ vị trí theo bề ngang hộp: lệch trái quá dải phân cách và lao về phía xe mình
@@ -57,7 +62,7 @@ for tid, o in obs.items():
         if keep.sum() < 3: break
         k, b = np.polyfit(t[keep], s[keep], 1); res = np.abs(s - (k * t + b)); thr = max(3.0, 2.5 * np.median(res[keep])); keep = res < thr
     if keep.sum() < 3: continue
-    k, b = np.polyfit(t[keep], s[keep], 1); zk = o[keep, 4]; nearm = keep & (o[:, 4] < 50); lm = float(np.median(lat[nearm] if nearm.sum() >= 3 else lat[keep])); H = float(np.median(o[keep, 3]))   # vị trí ngang: ưu tiên các lần đo gần (chính xác hơn)
+    k, b = np.polyfit(t[keep], s[keep], 1); zk = o[keep, 4]; nearm = keep & (o[:, 4] < 50); lm = float(np.nanmedian(lat[nearm] if np.isfinite(lat[nearm]).sum() >= 3 else lat[keep])) if np.isfinite(lat[keep]).any() else float(np.sign(np.nanmedian(o[keep, 5])) * LW); H = float(np.median(o[keep, 3]))   # vị trí ngang: ưu tiên các lần đo gần (chính xác hơn)
     opp = k < -2 or lm < MED - 0.2 or lm <= MED - 6.5; lanes = LO if opp else LS; ln = int(np.argmin([abs(lm - L) for L in lanes]))
     # vết ngắn hoặc tốc độ phi lý (xe nhỏ ở xa, đo theo bề ngang hộp): dùng tốc độ điển hình trên cao tốc, neo vị trí vào trung vị các lần đo
     k_raw = float(k)   # tốc độ khớp được trước khi thay bằng giá trị điển hình: dùng cho cổng vật đứng yên
@@ -65,6 +70,7 @@ for tid, o in obs.items():
     if opp and lm > MED - 0.7 and not CFG.get('free_lat'): lm = LO[1]   # free_lat (ca 04): không có dải bê tông giữa gần xe, đáy hộp của xe ngược chiều chạm đường thật → giữ vị trí ngang đo được
     big_frac = np.mean([c_ in (5, 7) for c_ in cls]); kind = 'truck' if big_frac >= 0.4 or ((H > 2.6 or opp) and big_frac > 0) else 'car'   # đa số lần nhận dạng là xe tải/khách thì là xe tải
     lat_out = lm
+    if kind == 'truck' and H > CFG.get('semi_min_h', 99): kind = 'semi'   # hộp cao trên ngưỡng (ca 04: 3,5 m): xe đầu kéo với rơ-moóc thùng, trang xem dựng mẫu dài 21,6 m
     if CFG.get('clamp_lat') and not opp and not (MED + 0.9 <= lm <= HI - 0.9): lat_out = LS[ln]   # đo ngang lệch ra ngoài lòng đường (xe xa, cầu cạn nghiêng): đặt vào làn gần nhất, giữ số đo ở lat_meas
     out.append(dict(id=int(tid), kind=kind, dir='O' if opp else 'S', lane=ln, lat=round(lat_out, 2), lat_meas=round(lm, 2), rgb=[int(v) for v in rgb], t0=round(float(t[keep].min()), 2), t1=round(float(t[keep].max()), 2), v=round(float(k), 2), b=round(float(b), 2), n=int(keep.sum()), h=round(H, 2),
                     zmin=round(float(o[keep, 4].min()), 1), zmax=round(float(o[keep, 4].max()), 1), smax=round(float(max(a[4] for a in obs[tid])), 3), k_raw=round(k_raw, 2)))
@@ -76,7 +82,7 @@ for tid, o in obs.items():
             w = w0.copy()
             for _ in range(4): x = np.linalg.solve(Aw.T @ (Aw * w[:, None]) + lam * D2.T @ D2 + 1e-6 * np.eye(len(tk)), Aw.T @ (w * y)); r_ = np.abs(Aw @ x - y) / sig; w = w0 / np.maximum(1, r_ / 2.0)
             return x
-        ss = smooth(s[keep], 30.0); ls = smooth(lat[keep], 200.0); vk = np.diff(ss) / KDT
+        ss = smooth(s[keep], 30.0); lk = lat[keep]; okl = np.isfinite(lk); w0 = np.where(okl, w0, 0.0); ls = smooth(np.where(okl, lk, 0.0), 200.0) if okl.sum() >= 6 else np.full(len(tk), lm); vk = np.diff(ss) / KDT
         if len(tk) >= 4 and vk.min() > 2.0 and vk.max() < VMAX + 12: out[-1].update(kt0=round(float(tk[0]), 2), kdt=KDT, ss=[round(float(v_), 2) for v_ in ss], ls=[round(float(v_), 2) for v_ in ls], lat=round(float(np.median(ls)), 2))
 # Xe chiều ngược lại: bị dải bê tông che gần hết, máy nhận dạng chỉ thấy phần trên trong vài khung với độ tin thấp nên không bám vết được.
 # Gom lại bằng tay: mọi lần nhận dạng (kể cả chưa có mã vết) nằm phía sau dải phân cách, nối các lần ở khung liền nhau có vị trí khớp chuyển động ngược chiều.
@@ -162,6 +168,14 @@ REV = json.load(open('pipeline/vehicles_review.json')) if os.path.exists('pipeli
 rev = [r['id'] for r in kept_ if str(r['id']) in REV.get('bo', {})]
 if rev: print('bỏ theo duyệt tay:', rev)
 out = [r for r in kept_ if str(r['id']) not in REV.get('bo', {})]
+# "sua": đặt lại quỹ đạo một xe theo số đo tay trên khung hình, khi hộp nhận dạng không cho biết xe nằm đâu (xe dài chạy kèm bên, hộp bị mép khung cắt).
+# Mỗi mốc [giây, tâm xe trước camera bao nhiêu mét, lệch ngang tâm xe]; nội suy thành nút 0,5 s. cref=1: toạ độ là TÂM xe (trang xem không cộng nửa chiều dài)
+for tid, e in REV.get('sua', {}).items():
+    r = next((x for x in out if str(x['id']) == tid), None)
+    if r is None: continue
+    K = np.array(e['moc'], float); tk = np.arange(K[0, 0], K[-1, 0] + 1e-6, KDT); se = np.interp(tk * FPS, np.arange(len(cum)), cum)
+    r.update(kt0=float(tk[0]), kdt=KDT, ss=[round(float(v_), 2) for v_ in se + np.interp(tk, K[:, 0], K[:, 1])], ls=[round(float(v_), 2) for v_ in np.interp(tk, K[:, 0], K[:, 2])], t0=float(tk[0]), t1=float(tk[-1]), cref=1, kind=e.get('kind', r['kind'])); r['lat'] = float(np.median(r['ls']))
+    print('sửa theo duyệt tay: xe', tid, '·', e.get('ly_do', ''))
 # màu sơn: video gốc nhuốm xanh lơ và thân xe hay nằm trong bóng. Màu ít bão hoà (dưới 0,35) coi là trắng/xám/đen theo độ sáng; màu rõ thì giữ sắc, nâng sáng
 import colorsys
 for r in out:

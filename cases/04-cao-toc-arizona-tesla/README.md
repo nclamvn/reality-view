@@ -134,7 +134,7 @@ Bước nặng nhất còn lại của phim (giây 26,1) là bóng xe đầu ké
 
 Xe mình đổi từ mẫu xe ý tưởng "Car Concept" sang một crossover điện kiểu coupe, sơn trắng, dải đèn hậu liền một vệt ngang. Mẫu Tesla hay VinFast không dùng: đó là thiết kế sản phẩm của hãng. Thay vào đó là một thiết kế không mang thương hiệu, giấy phép mở.
 
-Cách chọn: lọc toàn bộ siêu dữ liệu Objaverse (khoảng 800 nghìn mẫu) lấy 7 nghìn mẫu xe CC BY hoặc CC0; bỏ tên hãng, xe đua, xe cổ, đồ chơi, xe hư; tải 24 mẫu đứng đầu và dựng ảnh bốn phía bằng Blender để so. Chọn "3D SUV Car" của Asuking (CC BY 4.0). Mẫu gốc bị cắt vụn thành nhiều mảnh vỏ hở mối nên có vệt sọc trên nóc; `pipeline/17_ego_car.py` gộp và hàn các mảnh, sửa pháp tuyến, rút còn 57 nghìn mặt, đặt lại vật liệu (sơn, kính, đèn hậu phát sáng, đèn pha trắng), thay vành trắng phẳng bằng vành sẫm 10 chấu, gom mỗi bánh thành một nút quay quanh trục. Bán kính bánh đo trên mẫu nên bánh lăn khớp quãng đường. Phim dựng được dựng lại với xe mới.
+Cách chọn: lọc toàn bộ siêu dữ liệu Objaverse (khoảng 800 nghìn mẫu) lấy 7 nghìn mẫu xe CC BY hoặc CC0; bỏ tên hãng, xe đua, xe cổ, đồ chơi, xe hư; tải 24 mẫu đứng đầu và dựng ảnh bốn phía bằng Blender để so. Chọn "3D SUV Car" của Asuking (CC BY 4.0). Mẫu gốc bị cắt vụn thành nhiều mảnh vỏ hở mối nên có vệt sọc trên nóc; `pipeline/17_ego_car.py` gộp và hàn các mảnh, sửa pháp tuyến, rút còn 57 nghìn mặt, đặt lại vật liệu (sơn, kính, đèn hậu phát sáng, đèn pha trắng), thay vành trắng phẳng bằng vành sẫm 10 chấu, gom mỗi bánh thành một nút quay quanh trục. Bán kính bánh đo trên mẫu nên bánh lăn khớp quãng đường. Phim dựng được dựng lại với xe mới: 894 khung, 29,80 s, 7,0 MB, điểm giật 9,1 (bản 1.3: 9,2).
 
 ## Những gì video này buộc phải làm khác
 

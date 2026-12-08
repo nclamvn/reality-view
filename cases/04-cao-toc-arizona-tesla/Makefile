@@ -8,7 +8,7 @@ V ?= v_moi
 FR ?= 30,90,150,210,270,330
 PY = python3
 
-.PHONY: all frames masks speed sfm exposure align road init sky train splat vehicles tiles video post gates test measure measure-ho holdout flicker smooth objects film vehicle-sheet serve calib
+.PHONY: all frames masks speed sfm exposure align road init sky train splat vehicles tiles video post gates test measure measure-ho holdout flicker smooth objects film ego vehicle-sheet serve calib
 
 all: frames masks speed sfm exposure align road init sky train splat vehicles tiles gates
 
@@ -62,5 +62,9 @@ SFPS ?= 12
 # đi trọn video bằng tools/render.js (một lần dựng cho mỗi ảnh, đồng hồ ảo), ảnh 480×270, rồi chấm điểm giật theo từng giây
 smooth:   ; rm -rf work/cont/$(V) && SIZE=480x270 K=1 node tools/render.js work/cont/$(V) $(ST0) $(ST1) $(SFPS) && DT=$$(python3 -c 'print(1/$(SFPS))') T0=$(ST0) $(PY) tools/continuity.py $(V)
 # phim dựng: trọn video, 30 khung/giây, 1280×720, 4 khung con mỗi khung (nhoè chuyển động)
+# xe mình: tải mẫu gốc (Objaverse uid dbde4520ae074db2985de722c494c3de, CC BY 4.0) vào EGO_SRC rồi chuẩn bị bằng Python có bpy (BPY)
+BPY ?= python3
+EGO_SRC ?= work/ego_src.glb
+ego:      ; [ -f $(EGO_SRC) ] || $(PY) -c "import objaverse, shutil; u = 'dbde4520ae074db2985de722c494c3de'; shutil.copy(objaverse.load_objects([u])[u], '$(EGO_SRC)')"; $(BPY) pipeline/17_ego_car.py -- $(EGO_SRC) viewer/ego.wasm
 film:     ; SIZE=1280x720 K=4 node tools/render.js work/film 0 "" 30 && ffmpeg -y -loglevel error -framerate 30 -i work/film/%05d.jpg -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -movflags +faststart viewer/film.mp4
 serve:    ; node tools/serve.js 8767

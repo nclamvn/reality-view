@@ -11,6 +11,7 @@ Kho này chưa có tệp LICENSE cho mã của chính dự án. Chủ dự án c
 | Draco decoder (`draco/`) | đi kèm three.js | Apache-2.0 | |
 | Ferrari 458 Italia (`ferrari.wasm`, `ferrari_ao.png`) | mô hình ví dụ của three.js | theo ghi công trong kho three.js (vicent091036) | Kiểm lại giấy phép gốc trước khi dùng thương mại |
 | Car Concept (`car.wasm`) | Khronos glTF Sample Assets | CC BY 4.0 | Eric Chadwick |
+| 3D SUV Car (`ego.wasm`, xe mình ca 04 từ bản 1.4) | [Sketchfab](https://sketchfab.com/3d-models/dbde4520ae074db2985de722c494c3de), qua Objaverse | CC BY 4.0 | Asuking. Đã sửa: gộp và hàn các mảnh vỏ, sửa pháp tuyến, rút gọn lưới, đặt lại vật liệu, thay vành (`pipeline/17_ego_car.py`) |
 | City Compact '95 - Low poly model (`veh/hatch.wasm`, ca 03) | [Sketchfab](https://sketchfab.com/3d-models/122a22d210234596ad23623588d0d166), qua Objaverse | CC BY 4.0 | DanielZhabotinsky |
 | Generic Town Bus (`veh/bus.wasm`, ca 03) | [Sketchfab](https://sketchfab.com/3d-models/14fe03d792914d51b6c6250b393c44fd), qua Objaverse | CC BY 4.0 | own.guest |
 | Generic SUV - Low poly model (`veh/suv.wasm`, ca 03) | [Sketchfab](https://sketchfab.com/3d-models/2866efdfa943484391ef8313768e074d), qua Objaverse | CC BY 4.0 | DanielZhabotinsky |

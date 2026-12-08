@@ -151,6 +151,8 @@
  ],
  "ego": "c",
  "ego_paint": "white",
+ "ego_model": "ego.wasm",
+ "ego_credit": "Xe mình: “3D SUV Car” · Asuking (Sketchfab qua Objaverse, CC BY 4.0, đã sửa lưới và thay vành)",
  "semi_min_h": 3.5,
  "lat_edge": true,
  "veh_rear_ref": true,

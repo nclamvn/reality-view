@@ -13,9 +13,10 @@
 | Tỉ lệ mét | khớp OpenStreetMap | khớp OpenStreetMap | tốc độ in trên màn hình |
 | Tư thế camera | SfM (COLMAP) | SfM, tiêu cự chốt | đo đường từ màn hình + hình học cực tuyến, rồi chỉnh bó |
 | Xe thật phát lại | 12 | 21 | 32 (36 vết, bốn cặp gộp; một xe đầu kéo đặt theo số đo tay) |
+| Xe mình | | | crossover điện không thương hiệu (CC BY 4.0, từ bản 1.4) |
 | Vật dựng lại | | | 5 tấm biển nướng từ video, 8 cột đèn, 15 cột điện, hộ lan, chiều ngược lại, cây bụi, dải chân trời |
 
-## Kết quả (bản 1, 1.1, 1.2, 1.3)
+## Kết quả (bản 1 tới 1.4)
 
 Đo trên 6 khung **không có trong dữ liệu học** (khung 30, 90, …, 330), ở đúng tư thế camera thật, bỏ vùng có xe và lớp phủ màn hình.
 
@@ -128,6 +129,12 @@ Yêu cầu của vòng này: video dựng dài bằng video gốc (29,8 s, dư�
 Giây đầu tiên của bản 1.2 có điểm 250 (đất trống dưới gầm xe, xe bán tải đỏ bật ra), bản 1.3 còn 13. Phim dựng giật ít hơn chính video gốc vì video gốc là bản ghi màn hình nén, có khung lặp và khung nhảy. Phim đủ 894 khung, 29,80 s, không khung nào trùng nhau (kiểm bằng framemd5), 6,9 MB.
 
 Bước nặng nhất còn lại của phim (giây 26,1) là bóng xe đầu kéo trên mặt đường tắt khi xe ra khỏi vùng bóng đổ; các bước trên 50 khác là xe vượt sát từ mép khung. Độ giống ở khung giữ lại không đổi so với bản 1.2 vì chế độ đo dùng tư thế gốc.
+
+## Bản 1.4: xe mình mới
+
+Xe mình đổi từ mẫu xe ý tưởng "Car Concept" sang một crossover điện kiểu coupe, sơn trắng, dải đèn hậu liền một vệt ngang. Mẫu Tesla hay VinFast không dùng: đó là thiết kế sản phẩm của hãng. Thay vào đó là một thiết kế không mang thương hiệu, giấy phép mở.
+
+Cách chọn: lọc toàn bộ siêu dữ liệu Objaverse (khoảng 800 nghìn mẫu) lấy 7 nghìn mẫu xe CC BY hoặc CC0; bỏ tên hãng, xe đua, xe cổ, đồ chơi, xe hư; tải 24 mẫu đứng đầu và dựng ảnh bốn phía bằng Blender để so. Chọn "3D SUV Car" của Asuking (CC BY 4.0). Mẫu gốc bị cắt vụn thành nhiều mảnh vỏ hở mối nên có vệt sọc trên nóc; `pipeline/17_ego_car.py` gộp và hàn các mảnh, sửa pháp tuyến, rút còn 57 nghìn mặt, đặt lại vật liệu (sơn, kính, đèn hậu phát sáng, đèn pha trắng), thay vành trắng phẳng bằng vành sẫm 10 chấu, gom mỗi bánh thành một nút quay quanh trục. Bán kính bánh đo trên mẫu nên bánh lăn khớp quãng đường. Phim dựng được dựng lại với xe mới.
 
 ## Những gì video này buộc phải làm khác
 
